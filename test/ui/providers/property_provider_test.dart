@@ -705,6 +705,90 @@ void main() {
 
       expect(() => provider.getPropertyById('404'), throwsException);
     });
+
+    test('forceRefresh bypasses a fresh cached detail', () async {
+      stubCachedInventory(apartments(3));
+      final provider = await buildProvider();
+      when(mockCacheService.loadPropertyDetail('1')).thenAnswer((_) async =>
+          CachedResult(
+              data: apartment(id: '1', reference: 'CACHED'), isStale: false));
+      when(mockApiService.getPropertyById('1'))
+          .thenAnswer((_) async => apartment(id: '1', reference: 'EDITED'));
+
+      final result = await provider.getPropertyById('1', forceRefresh: true);
+
+      expect(result!.reference, 'EDITED');
+      verify(mockCacheService.savePropertyDetail(any)).called(1);
+    });
+
+    test('forceRefresh surfaces the API error instead of a local copy',
+        () async {
+      stubCachedInventory(apartments(3));
+      final provider = await buildProvider();
+      when(mockCacheService.loadPropertyDetail('1')).thenAnswer((_) async =>
+          CachedResult(
+              data: apartment(id: '1', reference: 'CACHED'), isStale: false));
+      when(mockApiService.getPropertyById('1')).thenThrow(Exception('timeout'));
+
+      expect(
+        () => provider.getPropertyById('1', forceRefresh: true),
+        throwsException,
+      );
+    });
+
+    test('does not cache an empty detail and falls back to the list copy',
+        () async {
+      stubCachedInventory([apartment(id: '7', reference: 'SHORT')]);
+      final provider = await buildProvider();
+      when(mockApiService.getPropertyById('7')).thenAnswer((_) async =>
+          apartment(
+            id: '7',
+            reference: 'DUMMY',
+            rentPrice: 0,
+            area: 0,
+            forRent: false,
+          ));
+
+      final result = await provider.getPropertyById('7');
+
+      expect(result!.reference, 'SHORT');
+      verifyNever(mockCacheService.savePropertyDetail(any));
+      expect(provider.properties.single.reference, 'SHORT');
+    });
+
+    test('rejects a detail whose id does not match the request', () async {
+      stubCachedInventory([apartment(id: '7', reference: 'SHORT')]);
+      final provider = await buildProvider();
+      when(mockApiService.getPropertyById('7'))
+          .thenAnswer((_) async => apartment(id: '', reference: 'DUMMY'));
+
+      final result = await provider.getPropertyById('7');
+
+      expect(result!.reference, 'SHORT');
+      verifyNever(mockCacheService.savePropertyDetail(any));
+    });
+
+    test('ignores an empty cached detail and fetches it again', () async {
+      stubCachedInventory(apartments(3));
+      final provider = await buildProvider();
+      when(mockCacheService.loadPropertyDetail('1')).thenAnswer((_) async =>
+          CachedResult(
+            data: apartment(
+              id: '1',
+              reference: 'DUMMY',
+              rentPrice: 0,
+              area: 0,
+              forRent: false,
+            ),
+            isStale: false,
+          ));
+      when(mockApiService.getPropertyById('1'))
+          .thenAnswer((_) async => apartment(id: '1', reference: 'GOOD'));
+
+      final result = await provider.getPropertyById('1');
+
+      expect(result!.reference, 'GOOD');
+    });
   });
 
   group('cache delegation', () {

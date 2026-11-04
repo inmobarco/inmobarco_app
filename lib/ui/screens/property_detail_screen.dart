@@ -70,18 +70,7 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen> {
       // Obtener detalle completo con galerías desde la API.
       final fullProperty = await provider.getPropertyById(widget.propertyId);
 
-      if (mounted && fullProperty != null) {
-        setState(() {
-          apartment = fullProperty;
-          isLoading = false;
-          if (apartment!.imagenes.isNotEmpty) {
-            _pageController?.dispose();
-            _pageController = PageController();
-            _currentImageIndex = 0;
-            _preloadImages();
-          }
-        });
-      }
+      if (mounted && fullProperty != null) _showFullProperty(fullProperty);
     } catch (e) {
       if (mounted) {
         // Si ya teníamos datos locales, no mostramos error.
@@ -92,6 +81,39 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen> {
         });
       }
     }
+  }
+
+  /// Deslizar para refrescar: trae el detalle de WASI aunque el caché siga
+  /// vigente, para ver de inmediato una edición reciente.
+  Future<void> _refreshPropertyDetail() async {
+    final provider = context.read<PropertyProvider>();
+    final scaffoldMessenger = ScaffoldMessenger.of(context);
+    try {
+      final fullProperty = await provider.getPropertyById(
+        widget.propertyId,
+        forceRefresh: true,
+      );
+      if (mounted && fullProperty != null) _showFullProperty(fullProperty);
+    } catch (e) {
+      debugPrint('Error refrescando propiedad ${widget.propertyId}: $e');
+      scaffoldMessenger.showSnackBar(
+        const SnackBar(content: Text('No se pudo actualizar la propiedad')),
+      );
+    }
+  }
+
+  void _showFullProperty(Apartment fullProperty) {
+    setState(() {
+      apartment = fullProperty;
+      isLoading = false;
+      error = null;
+      if (apartment!.imagenes.isNotEmpty) {
+        _pageController?.dispose();
+        _pageController = PageController();
+        _currentImageIndex = 0;
+        _preloadImages();
+      }
+    });
   }
 
   // Precargar todas las imágenes en segundo plano
@@ -147,31 +169,36 @@ class _PropertyDetailScreenState extends State<PropertyDetailScreen> {
 
     return SafeArea(
       top: false,
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Galería de imágenes
-            _buildImageGallery(),
+      child: RefreshIndicator(
+        onRefresh: _refreshPropertyDetail,
+        color: AppColors.primaryColor,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Galería de imágenes
+              _buildImageGallery(),
 
-            // Información principal
-            _buildMainInfo(),
+              // Información principal
+              _buildMainInfo(),
 
-            // Características
-            _buildFeatures(),
+              // Características
+              _buildFeatures(),
 
-            // Descripción
-            if (apartment!.descripcion.isNotEmpty) _buildDescription(),
+              // Descripción
+              if (apartment!.descripcion.isNotEmpty) _buildDescription(),
 
-            // Botón de compartir
-            _buildShareButton(),
+              // Botón de compartir
+              _buildShareButton(),
 
-            // Botón de eliminar propiedad (solo si está logueado)
-            if (context.watch<AuthProvider>().isLoggedIn)
-              _buildDeleteButton(),
+              // Botón de eliminar propiedad (solo si está logueado)
+              if (context.watch<AuthProvider>().isLoggedIn)
+                _buildDeleteButton(),
 
-            const SizedBox(height: 32),
-          ],
+              const SizedBox(height: 32),
+            ],
+          ),
         ),
       ),
     );

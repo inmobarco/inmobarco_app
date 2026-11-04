@@ -210,17 +210,22 @@ class CacheService {
     }
   }
 
-  /// Limpia el caché de propiedades
+  /// Limpia el caché de propiedades: la lista y los detalles guardados.
+  ///
+  /// Los detalles se borran también: si no, un detalle malo (p. ej. una
+  /// respuesta vacía de WASI) sobrevive al "Limpiar caché" hasta su TTL.
   Future<void> clearCache() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_lastUpdateKey);
       await prefs.remove(_inventoryCompleteKey);
-      // Borrar archivo persistente
+      // Borrar archivo persistente y detalles
       try {
         final dir = await getApplicationDocumentsDirectory();
         final file = File('${dir.path}/$_propertiesFileName');
         if (await file.exists()) await file.delete();
+        final detailsDir = Directory('${dir.path}/$_propertyDetailsDirName');
+        if (await detailsDir.exists()) await detailsDir.delete(recursive: true);
       } catch (_) {}
       debugPrint('🧹 Caché de propiedades limpiado');
     } catch (e) {

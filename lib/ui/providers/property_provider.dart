@@ -408,11 +408,22 @@ class PropertyProvider extends ChangeNotifier {
   /// Orden: caché de detalle vigente (24 h) → API → caché vencido → copia
   /// corta de la lista. El detalle se guarda solo para las propiedades que el
   /// asesor abre; nunca se descargan las galerías del inventario entero.
-  Future<Apartment?> getPropertyById(String id) async {
+  ///
+  /// [forceRefresh] salta el caché vigente (deslizar para refrescar) y
+  /// propaga el error de la API en vez de caer a una copia local, para que
+  /// la pantalla avise que no se pudo actualizar.
+  Future<Apartment?> getPropertyById(
+    String id, {
+    bool forceRefresh = false,
+  }) async {
     final localProperty = _findLocal(id);
-    final cached = await _cacheService.loadPropertyDetail(id);
+    var cached = await _cacheService.loadPropertyDetail(id);
+    if (cached != null && !_isUsableDetail(cached.data, id)) {
+      debugPrint('⚠️ Detalle de $id en caché incompleto, se descarta');
+      cached = null;
+    }
 
-    if (cached != null && !cached.isStale) {
+    if (!forceRefresh && cached != null && !cached.isStale) {
       _mergeDetail(cached.data);
       debugPrint('📦 Detalle de $id desde caché');
       return cached.data;
@@ -420,10 +431,14 @@ class PropertyProvider extends ChangeNotifier {
 
     try {
       final detailed = await _apiService.getPropertyById(id);
+      if (!_isUsableDetail(detailed, id)) {
+        throw Exception('WASI devolvió un detalle incompleto para $id');
+      }
       _mergeDetail(detailed);
       await _cacheService.savePropertyDetail(detailed);
       return detailed;
     } catch (apiError) {
+      if (forceRefresh) rethrow;
       if (cached != null) {
         debugPrint('⚠️ Detalle vencido de $id servido desde caché: $apiError');
         _mergeDetail(cached.data);
@@ -435,6 +450,21 @@ class PropertyProvider extends ChangeNotifier {
       }
       throw Exception('Error obteniendo propiedad: $apiError');
     }
+  }
+
+  /// Filtro básico contra respuestas vacías de WASI (p. ej. una propiedad
+  /// dummy): el id debe coincidir y no pueden faltar 3 o más de estos datos.
+  /// Uno o dos vacíos son normales (precio a convenir, área sin medir).
+  bool _isUsableDetail(Apartment detail, String id) {
+    if (detail.id != id) return false;
+    final missing = [
+      detail.idCity.isEmpty,
+      detail.idPropertyType.isEmpty,
+      detail.rentPrice <= 0 && detail.salePrice <= 0,
+      detail.area <= 0,
+      !detail.forRent && !detail.forSale,
+    ].where((isMissing) => isMissing).length;
+    return missing < 3;
   }
 
   Apartment? _findLocal(String id) {

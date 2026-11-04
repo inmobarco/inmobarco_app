@@ -20,5 +20,8 @@
   "enabledMcpjsonServers": [
     "dart",
     "figma"
-  ]
+  ],
+  "enabledPlugins": {
+    "superpowers@claude-plugins-official": true
+  }
 }
