@@ -27,6 +27,18 @@ class _PermissionsScreenState extends State<PermissionsScreen>
       description: 'Programar recordatorios puntuales de citas',
       icon: Icons.alarm,
     ),
+    _PermissionInfo(
+      permission: Permission.camera,
+      title: 'Cámara',
+      description: 'Tomar la foto al marcar una visita del rutero',
+      icon: Icons.photo_camera,
+    ),
+    _PermissionInfo(
+      permission: Permission.locationWhenInUse,
+      title: 'Ubicación',
+      description: 'Registrar dónde se marcó cada visita del rutero',
+      icon: Icons.location_on,
+    ),
   ];
 
   @override

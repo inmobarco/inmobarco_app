@@ -185,6 +185,24 @@ void main() {
     expect(sessionEndedCalls, 0);
   });
 
+  test('retries a multipart upload after renewing the token', () async {
+    // El check-in del rutero sube la foto como FormData, que Dio no deja
+    // reenviar una vez enviado: el reintento debe ir con una copia.
+    final form = FormData.fromMap({
+      'complex_id': '12',
+      'photo': MultipartFile.fromBytes(
+        [1, 2, 3],
+        filename: 'foto.jpg',
+        contentType: DioMediaType.parse('image/jpeg'),
+      ),
+    });
+
+    final response = await dio.post('/scheduling/check-ins', data: form);
+
+    expect(response.data, {'path': '/scheduling/check-ins'});
+    expect(backend.refreshCalls, 1);
+  });
+
   test('non-auth errors pass through untouched', () async {
     await givenTokens({'access_token': 'access-server', 'refresh_token': 'r'});
     final response = await dio.get('/ok');

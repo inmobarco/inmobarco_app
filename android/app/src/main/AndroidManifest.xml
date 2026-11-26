@@ -13,7 +13,15 @@
     <!-- Permisos para notificaciones -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    
+
+    <!-- Check-in del rutero: foto con la cámara y coordenadas del teléfono.
+         Se piden al tocar un conjunto del rutero, nunca al abrir la app. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+
     <application
         android:label="Inmobarco"
         android:name="${applicationName}"

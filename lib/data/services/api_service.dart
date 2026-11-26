@@ -177,7 +177,7 @@ class ApiService {
   }
 
   // ---------------------------------------------------------------------------
-  // Scheduling API (solo lectura)
+  // Scheduling API
   // ---------------------------------------------------------------------------
 
   /// Obtiene las rutas de prospección del asesor autenticado.
@@ -200,6 +200,52 @@ class ApiService {
         ' → ${response.statusCode}');
     final List<dynamic> data = response.data as List<dynamic>;
     return data.cast<Map<String, dynamic>>();
+  }
+
+  /// Marca como visitado un conjunto de la ruta de hoy
+  /// (`POST /scheduling/check-ins`, multipart).
+  ///
+  /// La foto va como bytes ([MultipartFile.fromBytes]) para que el
+  /// [AuthInterceptor] pueda clonar el formulario si tiene que renovar el
+  /// token y reintentar. El `Content-Type` con el boundary lo pone Dio.
+  ///
+  /// Un 409 (ese conjunto ya tiene check-in hoy) llega como [DioException]:
+  /// quien llama debe tratarlo como éxito.
+  static Future<Map<String, dynamic>> createCheckIn({
+    required int assignmentId,
+    required int complexId,
+    required double latitude,
+    required double longitude,
+    double? accuracyM,
+    String? notes,
+    required List<int> photoBytes,
+    required String photoFileName,
+    required String photoMimeType,
+  }) async {
+    final dio = await getInstance();
+    final form = FormData.fromMap({
+      'assignment_id': assignmentId.toString(),
+      'complex_id': complexId.toString(),
+      'latitude': latitude.toString(),
+      'longitude': longitude.toString(),
+      if (accuracyM != null) 'accuracy_m': accuracyM.toStringAsFixed(1),
+      if (notes != null && notes.isNotEmpty) 'notes': notes,
+      'photo': MultipartFile.fromBytes(
+        photoBytes,
+        filename: photoFileName,
+        contentType: DioMediaType.parse(photoMimeType),
+      ),
+    });
+    final response = await dio.post(
+      '/scheduling/check-ins',
+      data: form,
+      options: Options(
+        sendTimeout: AppConstants.uploadSendTimeout,
+        receiveTimeout: AppConstants.uploadReceiveTimeout,
+      ),
+    );
+    debugPrint('📍 POST /scheduling/check-ins → ${response.statusCode}');
+    return Map<String, dynamic>.from(response.data as Map);
   }
 
   // ---------------------------------------------------------------------------

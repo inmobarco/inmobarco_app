@@ -32,6 +32,10 @@ class AppConstants {
   static const Duration webhookSendTimeout = Duration(seconds: 120);
   static const Duration webhookReceiveTimeout = Duration(seconds: 60);
 
+  // Timeouts para subir fotos a la API (check-in del rutero con datos móviles)
+  static const Duration uploadSendTimeout = Duration(seconds: 120);
+  static const Duration uploadReceiveTimeout = Duration(seconds: 60);
+
   // Límite de advertencia de tamaño de payload (en bytes)
   static const int webhookPayloadWarningSizeBytes = 50 * 1024 * 1024; // 50 MB
   

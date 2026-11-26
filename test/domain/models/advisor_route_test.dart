@@ -79,15 +79,16 @@ void main() {
       final days = AdvisorRouteDay.listFromJson(sample);
 
       expect(days.map((d) => d.dayOfWeek), [1, 4]);
-      expect(
-        days.first.routes.single.complexes.map((c) => c.name),
-        ['Torres del Parque', 'Miravalle'],
-      );
+      expect(days.first.routes.single.complexes.map((c) => c.name), [
+        'Torres del Parque',
+        'Miravalle',
+      ]);
     });
 
     test('nulls become null, not empty strings or zeros', () {
-      final complex =
-          AdvisorRouteDay.listFromJson(sample).first.routes.single.complexes[1];
+      final complex = AdvisorRouteDay.listFromJson(
+        sample,
+      ).first.routes.single.complexes[1];
 
       expect(complex.address, isNull);
       expect(complex.latitude, isNull);
@@ -159,6 +160,134 @@ void main() {
 
       expect(days.single.routes.single.name, 'Ruta sin nombre');
       expect(days.single.routes.single.routeId, isNull);
+    });
+  });
+
+  group('check-ins', () {
+    // Semana del lunes 23 al sábado 28 de noviembre de 2026.
+    List<Map<String, dynamic>> week({String monday = '2026-11-23'}) => [
+      {
+        'day_of_week': 1,
+        'date': monday,
+        'routes': [
+          {
+            'assignment_id': 10,
+            'route_name': 'Ruta Envigado',
+            'complexes': [
+              {
+                'complex_id': 7,
+                'name': 'Torres del Parque',
+                'check_in_id': 55,
+                'visited_at': '2026-11-23T16:13:19.692604+00:00',
+              },
+              {
+                'complex_id': 8,
+                'name': 'Miravalle',
+                'check_in_id': null,
+                'visited_at': null,
+              },
+            ],
+          },
+          {
+            'assignment_id': 11,
+            'route_name': 'Ruta Sabaneta',
+            'complexes': [
+              {'complex_id': 8, 'name': 'Miravalle'},
+            ],
+          },
+        ],
+      },
+    ];
+
+    test('parses the day date and the visit fields', () {
+      final day = AdvisorRouteDay.listFromJson(week()).single;
+      final complexes = day.routes.first.complexes;
+
+      expect(day.date, DateTime.utc(2026, 11, 23));
+      expect(complexes[0].isVisited, isTrue);
+      expect(complexes[0].checkInId, 55);
+      expect(
+        complexes[0].visitedAt,
+        DateTime.utc(2026, 11, 23, 16, 13, 19, 692, 604),
+      );
+      expect(complexes[0].visitedAt!.isUtc, isTrue);
+      expect(complexes[1].isVisited, isFalse);
+      expect(complexes[1].visitedAt, isNull);
+    });
+
+    test('isFromWeekOf compares ISO weeks', () {
+      expect(
+        AdvisorRouteDay.isFromWeekOf(week(), DateTime.utc(2026, 11, 23)),
+        isTrue,
+      );
+      expect(
+        AdvisorRouteDay.isFromWeekOf(week(), DateTime.utc(2026, 11, 28)),
+        isTrue,
+      );
+      // El lunes siguiente ya es otra semana.
+      expect(
+        AdvisorRouteDay.isFromWeekOf(week(), DateTime.utc(2026, 11, 30)),
+        isFalse,
+      );
+    });
+
+    test('a cache without dates is treated as another week', () {
+      expect(
+        AdvisorRouteDay.isFromWeekOf(sample, DateTime.utc(2026, 11, 23)),
+        isFalse,
+      );
+    });
+
+    test('clearVisits unvisits every complex without touching the input', () {
+      final original = week();
+      final cleared = AdvisorRouteDay.clearVisits(original);
+
+      final complexes = AdvisorRouteDay.listFromJson(
+        cleared,
+      ).expand((d) => d.routes).expand((r) => r.complexes);
+      expect(complexes.any((c) => c.isVisited), isFalse);
+      expect(
+        AdvisorRouteDay.listFromJson(
+          original,
+        ).single.routes.first.complexes.first.isVisited,
+        isTrue,
+      );
+    });
+
+    test('markVisited only marks that complex in that assignment', () {
+      final visitedAt = DateTime.utc(2026, 11, 23, 18, 5);
+      final updated = AdvisorRouteDay.markVisited(
+        week(),
+        assignmentId: 10,
+        complexId: 8,
+        visitedAt: visitedAt,
+        checkInId: 56,
+      );
+
+      final routes = AdvisorRouteDay.listFromJson(updated).single.routes;
+      final miravalle = routes.first.complexes[1];
+      expect(miravalle.isVisited, isTrue);
+      expect(miravalle.checkInId, 56);
+      expect(miravalle.visitedAt, visitedAt);
+      // El mismo conjunto en otra asignación no cambia.
+      expect(routes[1].complexes.single.isVisited, isFalse);
+    });
+
+    test('markVisited survives the JSON cache', () {
+      final updated = AdvisorRouteDay.markVisited(
+        week(),
+        assignmentId: 10,
+        complexId: 8,
+        visitedAt: DateTime.utc(2026, 11, 23, 18, 5),
+      );
+      final decoded = jsonDecode(jsonEncode(updated)) as List<dynamic>;
+
+      final miravalle = AdvisorRouteDay.listFromJson(
+        decoded,
+      ).single.routes.first.complexes[1];
+      expect(miravalle.isVisited, isTrue);
+      expect(miravalle.checkInId, isNull);
+      expect(miravalle.visitedAt, DateTime.utc(2026, 11, 23, 18, 5));
     });
   });
 }

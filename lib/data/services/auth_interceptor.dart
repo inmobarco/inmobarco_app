@@ -110,6 +110,10 @@ class AuthInterceptor extends QueuedInterceptor {
   ) async {
     final options = err.requestOptions;
     options.headers['Authorization'] = 'Bearer $token';
+    // Un FormData ya enviado queda "finalizado" y Dio no lo deja reenviar
+    // (check-in con foto): se reintenta con una copia.
+    final data = options.data;
+    if (data is FormData) options.data = data.clone();
     try {
       handler.resolve(await _plainDio.fetch(options));
     } on DioException catch (e) {
