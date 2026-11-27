@@ -13,7 +13,13 @@ class NotificationService {
 
   bool get isInitialized => _isInitialized;
 
+  AndroidFlutterLocalNotificationsPlugin? get _android => _notifications
+      .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+
   /// Inicializa el servicio de notificaciones.
+  ///
+  /// No pide permisos: se piden al iniciar sesión (ver
+  /// `lib/ui/reminder_permissions.dart`), no al abrir la app.
   Future<void> initialize() async {
     if (_isInitialized) return;
 
@@ -27,9 +33,9 @@ class NotificationService {
       
       // Configuración de iOS
       const iosSettings = DarwinInitializationSettings(
-        requestAlertPermission: true,
-        requestBadgePermission: true,
-        requestSoundPermission: true,
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
       );
 
       const initSettings = InitializationSettings(
@@ -41,12 +47,6 @@ class NotificationService {
         initSettings,
         onDidReceiveNotificationResponse: _onNotificationTapped,
       );
-
-      // Solicitar permiso de alarmas exactas en Android
-      final androidPlugin = _notifications
-          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-      await androidPlugin?.requestExactAlarmsPermission();
-      await androidPlugin?.requestNotificationsPermission();
 
       _isInitialized = true;
       debugPrint('NotificationService inicializado correctamente');
@@ -121,13 +121,19 @@ class NotificationService {
     }
 
     try {
+      // Sin el permiso de alarmas exactas, programar en modo exacto lanza
+      // excepción: el recordatorio se programa inexacto (puede llegar unos
+      // minutos tarde) en lugar de perderse.
+      final exact = await canScheduleExactAlarms();
       await _notifications.zonedSchedule(
         notificationId,
         title,
         body,
         scheduledDate,
         notificationDetails,
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        androidScheduleMode: exact
+            ? AndroidScheduleMode.exactAllowWhileIdle
+            : AndroidScheduleMode.inexactAllowWhileIdle,
         payload: appointment.id,
       );
       
@@ -183,26 +189,36 @@ class NotificationService {
 
   /// Verifica si tiene permisos de notificación.
   Future<bool> hasPermissions() async {
-    final androidPlugin = _notifications
-        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-    
+    final androidPlugin = _android;
     if (androidPlugin != null) {
-      final hasNotificationPermission = await androidPlugin.areNotificationsEnabled() ?? false;
-      return hasNotificationPermission;
+      return await androidPlugin.areNotificationsEnabled() ?? false;
     }
     return true; // En iOS asumimos que sí
   }
 
-  /// Solicita permisos de notificación.
+  /// Solicita permisos de notificación (diálogo del sistema en Android 13+;
+  /// no muestra nada si ya estaba concedido).
   Future<bool> requestPermissions() async {
-    final androidPlugin = _notifications
-        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-    
+    final androidPlugin = _android;
     if (androidPlugin != null) {
-      final granted = await androidPlugin.requestNotificationsPermission();
-      return granted ?? false;
+      return await androidPlugin.requestNotificationsPermission() ?? false;
     }
     return true;
+  }
+
+  /// Si se pueden programar alarmas exactas (Android 12+ requiere permiso).
+  Future<bool> canScheduleExactAlarms() async {
+    try {
+      return await _android?.canScheduleExactNotifications() ?? true;
+    } catch (e) {
+      debugPrint('Error consultando alarmas exactas: $e');
+      return false;
+    }
+  }
+
+  /// Abre la pantalla del sistema para permitir alarmas exactas.
+  Future<void> requestExactAlarmsPermission() async {
+    await _android?.requestExactAlarmsPermission();
   }
 
   /// Obtiene las notificaciones pendientes.

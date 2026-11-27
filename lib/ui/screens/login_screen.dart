@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../../data/services/sync_service.dart';
 import '../providers/auth_provider.dart';
 import '../providers/client_provider.dart';
+import '../reminder_permissions.dart';
 import 'home_screen.dart';
 
 /// Pantalla de inicio de sesión
@@ -48,10 +49,15 @@ class _LoginScreenState extends State<LoginScreen> {
       context.read<ClientProvider>().ensureAdvisorMap();
 
       // Navegar al HomeScreen tab 0 y limpiar la pila de navegación
-      Navigator.of(context).pushAndRemoveUntil(
+      final navigator = Navigator.of(context);
+      navigator.pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const HomeScreen(initialTab: 0)),
         (route) => false,
       );
+
+      // Ya en el inicio (esta pantalla se desmonta): permisos de recordatorios
+      // con el contexto del navegador, que sigue vivo.
+      requestReminderPermissions(navigator.context);
     } else {
       // Mostrar error
       ScaffoldMessenger.of(context).showSnackBar(

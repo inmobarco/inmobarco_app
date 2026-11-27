@@ -104,6 +104,23 @@ class MockNotificationService extends _i1.Mock
           as _i3.Future<bool>);
 
   @override
+  _i3.Future<bool> canScheduleExactAlarms() =>
+      (super.noSuchMethod(
+            Invocation.method(#canScheduleExactAlarms, []),
+            returnValue: _i3.Future<bool>.value(false),
+          )
+          as _i3.Future<bool>);
+
+  @override
+  _i3.Future<void> requestExactAlarmsPermission() =>
+      (super.noSuchMethod(
+            Invocation.method(#requestExactAlarmsPermission, []),
+            returnValue: _i3.Future<void>.value(),
+            returnValueForMissingStub: _i3.Future<void>.value(),
+          )
+          as _i3.Future<void>);
+
+  @override
   _i3.Future<List<_i5.PendingNotificationRequest>> getPendingNotifications() =>
       (super.noSuchMethod(
             Invocation.method(#getPendingNotifications, []),

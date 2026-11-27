@@ -2,15 +2,17 @@
     <!-- Permisos necesarios -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Permisos para descargar y guardar imágenes -->
+    <!-- Descargar imágenes de una propiedad a Pictures/Inmobarco. Solo Android
+         10 o inferior lo necesita, y se pide al tocar "descargar". Desde
+         Android 11 la app guarda sus propias imágenes sin permiso, y el
+         selector de fotos (image_picker) tampoco requiere uno. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="32" />
+        android:maxSdkVersion="29" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
-        android:maxSdkVersion="32" />
-    <!-- Para Android 13+ (API 33+) usar permisos granulares -->
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-    
-    <!-- Permisos para notificaciones -->
+        android:maxSdkVersion="29" />
+
+    <!-- Recordatorios de citas. POST_NOTIFICATIONS (lo agrega el plugin) y las
+         alarmas exactas se piden al iniciar sesión, nunca al abrir la app. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
@@ -27,6 +29,7 @@
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
+        android:requestLegacyExternalStorage="true"
         android:usesCleartextTraffic="true"
         android:networkSecurityConfig="@xml/network_security_config">
         <activity

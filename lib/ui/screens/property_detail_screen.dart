@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:device_info_plus/device_info_plus.dart';
 import 'package:dio/dio.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter/services.dart';
 import 'dart:io';
@@ -864,8 +866,32 @@ Ver más detalles: $propertyUrl''';
     SharePlus.instance.share(shareParams);
   }
 
+  /// Android 10 o inferior necesita permiso de almacenamiento para escribir en
+  /// Pictures; desde Android 11 la app guarda sus propias imágenes sin pedirlo.
+  Future<bool> _ensureStoragePermission() async {
+    if (!Platform.isAndroid) return true;
+    final sdk = (await DeviceInfoPlugin().androidInfo).version.sdkInt;
+    if (sdk > 29) return true;
+
+    final status = await Permission.storage.request();
+    if (status.isGranted) return true;
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: const Text(
+          'Para descargar las imágenes debes permitir el acceso al almacenamiento.',
+        ),
+        action: status.isPermanentlyDenied
+            ? const SnackBarAction(label: 'Ajustes', onPressed: openAppSettings)
+            : null,
+      ));
+    }
+    return false;
+  }
+
   Future<void> _downloadAllImages() async {
     if (apartment == null || apartment!.imagenes.isEmpty) return;
+    if (!await _ensureStoragePermission()) return;
+    if (!mounted) return;
 
     setState(() {
       _isDownloadingImages = true;
