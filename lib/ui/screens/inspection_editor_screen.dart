@@ -290,7 +290,7 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
       await action();
       return true;
     } on InspectionException catch (e) {
-      _showMessage(InspectionProvider.messageFor(e.error));
+      _showMessage(InspectionProvider.describe(e));
       return false;
     } catch (e) {
       debugPrint('⚠️ Error en el inventario: $e');

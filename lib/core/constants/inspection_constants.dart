@@ -57,8 +57,8 @@ class InspectionMediaSpec {
 class InspectionConstants {
   InspectionConstants._();
 
-  /// Fotos por inventario (etapa 1).
-  static const int maxPhotosPerReport = 30;
+  /// Fotos por inventario, sumando todas sus secciones.
+  static const int maxPhotosPerReport = 100;
 
   /// Carpeta, dentro de los documentos de la app, donde viven las fotos:
   /// `inspections/{report_id}/{media_id}.jpg`.
@@ -103,7 +103,15 @@ class InspectionAreaType {
 
   /// Nombre visible, con tildes.
   final String name;
+
+  /// Todo inventario nuevo trae una sección de este tipo, que no se puede
+  /// eliminar. Las que se agreguen después del mismo tipo son opcionales.
   final bool isRequired;
+
+  /// Nombre de la sección número [instanceNumber] de este tipo: "Baño",
+  /// "Baño 2", "Baño 3"…
+  String displayNameFor(int instanceNumber) =>
+      instanceNumber > 1 ? '$name $instanceNumber' : name;
 }
 
 /// Catálogo de secciones. Los slugs coinciden con `inspection.area_type` del
@@ -111,8 +119,9 @@ class InspectionAreaType {
 class InspectionAreaCatalog {
   InspectionAreaCatalog._();
 
-  /// Sección única de la etapa 1: todas las fotos cuelgan de ella. Sus fotos
-  /// se etiquetan `foto_N`.
+  /// Sección única de los inventarios hechos en la etapa 1. Ya no se crea,
+  /// pero esos inventarios la siguen mostrando. Sus fotos se etiquetan
+  /// `foto_N`.
   static const general = InspectionAreaType(
     slug: 'general',
     name: 'General',
@@ -133,4 +142,18 @@ class InspectionAreaCatalog {
     InspectionAreaType(slug: 'lavadero', name: 'Lavadero'),
     InspectionAreaType(slug: 'estudio', name: 'Estudio'),
   ];
+
+  /// Secciones con las que se crea un inventario nuevo, en este orden.
+  static List<InspectionAreaType> get requiredSections => [
+    for (final s in sections)
+      if (s.isRequired) s,
+  ];
+
+  /// Tipo del catálogo con ese slug, o null (`general` no está: no se agrega).
+  static InspectionAreaType? find(String slug) {
+    for (final s in sections) {
+      if (s.slug == slug) return s;
+    }
+    return null;
+  }
 }

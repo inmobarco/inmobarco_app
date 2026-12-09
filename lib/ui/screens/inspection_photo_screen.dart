@@ -139,7 +139,7 @@ class _InspectionPhotoScreenState extends State<InspectionPhotoScreen>
       // Al desaparecer la fila, [_onPhotos] cierra la pantalla.
       await _provider.deletePhoto(widget.mediaId);
     } on InspectionException catch (e) {
-      _showMessage(InspectionProvider.messageFor(e.error));
+      _showMessage(InspectionProvider.describe(e));
     } catch (e) {
       debugPrint('⚠️ Error borrando la foto del inventario: $e');
       _showMessage('No se pudo eliminar la foto.');

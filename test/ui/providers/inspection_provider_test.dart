@@ -83,12 +83,21 @@ void main() {
 
   tearDown(() => db.close());
 
+  /// Una foto en cada sección obligatoria, para poder finalizar.
+  Future<void> fillRequired() async {
+    for (final area in await dao.getAreas(reportId)) {
+      if (area.isRequired) {
+        await provider.capturePhoto(reportId, areaId: area.id);
+      }
+    }
+  }
+
   test('captures, stores the row and discards the temp file', () async {
     final outcome = await provider.capturePhoto(reportId);
 
     expect(outcome, CaptureOutcome.captured);
     final photo = (await dao.getPhotos(reportId)).single;
-    expect(photo.label, 'foto_1');
+    expect(photo.label, 'cocina_1');
     expect(photo.media.localPath, 'inspections/$reportId/media1.jpg');
     expect(photo.media.capturedAt.isUtc, isTrue);
     expect(
@@ -116,14 +125,14 @@ void main() {
   test(
     'if the row cannot be inserted the compressed file is deleted',
     () async {
-      await provider.capturePhoto(reportId);
+      await fillRequired();
       // El inventario se finaliza mientras se procesa la siguiente foto.
       media.beforeProcessReturns = () => dao.completeReport(reportId);
 
       expect(await provider.capturePhoto(reportId), CaptureOutcome.notDraft);
-      expect(media.deletedFiles, ['inspections/$reportId/media2.jpg']);
-      expect(media.discardedTemps, hasLength(2));
-      expect(await dao.countPhotos(reportId), 1);
+      expect(media.deletedFiles, ['inspections/$reportId/media4.jpg']);
+      expect(media.discardedTemps, hasLength(4));
+      expect(await dao.countPhotos(reportId), 3);
     },
   );
 
@@ -163,9 +172,86 @@ void main() {
   });
 
   test('autosave on a completed report is silently discarded', () async {
-    await provider.capturePhoto(reportId);
+    await fillRequired();
     await provider.complete(reportId);
     await provider.saveGeneralNotes(reportId, 'late keystroke');
     expect((await dao.getReport(reportId))!.generalNotes, '');
+    final sala = (await dao.getAreas(reportId)).last;
+    await provider.saveAreaNotes(sala.id, 'late keystroke');
+    expect((await dao.getArea(sala.id))!.notes, '');
+  });
+
+  group('areas', () {
+    test('captures into the chosen area', () async {
+      final sala = (await dao.getAreas(reportId)).last;
+      await provider.capturePhoto(reportId, areaId: sala.id);
+      final photo = (await dao.getPhotos(reportId)).single;
+      expect(photo.area.id, sala.id);
+      expect(photo.label, 'sala_1');
+    });
+
+    test('deleteArea removes the rows and then every file', () async {
+      final room = await provider.addArea(
+        reportId,
+        InspectionAreaCatalog.find('habitacion')!,
+      );
+      await provider.capturePhoto(reportId, areaId: room);
+      await provider.capturePhoto(reportId, areaId: room);
+      await provider.capturePhoto(reportId); // Cocina: se queda.
+
+      await provider.deleteArea(room);
+
+      expect(await dao.getArea(room), isNull);
+      expect(await dao.countPhotos(reportId), 1);
+      expect(
+        media.deletedFiles,
+        unorderedEquals([
+          'inspections/$reportId/media1.jpg',
+          'inspections/$reportId/media2.jpg',
+        ]),
+      );
+    });
+
+    test('a required area is not deleted and keeps its files', () async {
+      final cocina = (await dao.getAreas(reportId)).first;
+      await provider.capturePhoto(reportId, areaId: cocina.id);
+      await expectLater(
+        provider.deleteArea(cocina.id),
+        throwsA(isA<InspectionException>()),
+      );
+      expect(media.deletedFiles, isEmpty);
+    });
+
+    test('a blank name keeps the current one', () async {
+      final room = await provider.addArea(
+        reportId,
+        InspectionAreaCatalog.find('habitacion')!,
+      );
+      await provider.renameArea(room, '   ');
+      expect((await dao.getArea(room))!.displayName, 'Habitación');
+      await provider.renameArea(room, 'Alcoba');
+      expect((await dao.getArea(room))!.displayName, 'Alcoba');
+    });
+
+    test('movePhoto changes the area of the photo', () async {
+      final areas = await dao.getAreas(reportId);
+      await provider.capturePhoto(reportId, areaId: areas.first.id);
+      final mediaId = (await dao.getPhotos(reportId)).single.media.id;
+      await provider.movePhoto(mediaId, areas.last.id);
+      expect((await dao.getPhotos(reportId)).single.label, 'sala_1');
+    });
+
+    test('complete fails naming the empty required areas', () async {
+      await provider.capturePhoto(reportId);
+      try {
+        await provider.complete(reportId);
+        fail('should not complete');
+      } on InspectionException catch (e) {
+        expect(
+          InspectionProvider.describe(e),
+          'Falta al menos una foto en: Baño, Sala.',
+        );
+      }
+    });
   });
 }

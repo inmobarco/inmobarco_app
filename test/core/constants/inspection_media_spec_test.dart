@@ -44,7 +44,7 @@ void main() {
     expect(InspectionMediaSpec.mime, 'image/jpeg');
     expect(InspectionMediaSpec.maxLongSide, 2048);
     expect(InspectionMediaSpec.quality, 80);
-    expect(InspectionConstants.maxPhotosPerReport, 30);
+    expect(InspectionConstants.maxPhotosPerReport, 100);
   });
 
   group('targetSize', () {

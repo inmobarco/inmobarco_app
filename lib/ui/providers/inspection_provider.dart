@@ -56,6 +56,9 @@ class InspectionProvider extends ChangeNotifier {
   Stream<InspectionReport?> watchReport(String reportId) =>
       _dao.watchReport(reportId);
 
+  Stream<List<InspectionArea>> watchAreas(String reportId) =>
+      _dao.watchAreas(reportId);
+
   Stream<List<InspectionPhoto>> watchPhotos(String reportId) =>
       _dao.watchPhotos(reportId);
 
@@ -108,7 +111,8 @@ class InspectionProvider extends ChangeNotifier {
   Future<void> saveGeneralNotes(String reportId, String text) =>
       _ignoreIfLocked(() => _dao.updateGeneralNotes(reportId, text));
 
-  /// Lanza [InspectionException] si falta el inmueble o no hay fotos.
+  /// Lanza [InspectionException] si falta el inmueble o alguna sección
+  /// obligatoria no tiene fotos.
   Future<void> complete(String reportId) => _dao.completeReport(reportId);
 
   /// Lanza [InspectionException] si ya se sincronizó.
@@ -122,12 +126,39 @@ class InspectionProvider extends ChangeNotifier {
   }
 
   // ---------------------------------------------------------------------------
+  // Secciones
+  // ---------------------------------------------------------------------------
+
+  /// Agrega una sección del catálogo al final. Retorna su id.
+  Future<String> addArea(String reportId, InspectionAreaType type) =>
+      _dao.addArea(reportId, type.slug);
+
+  /// Un nombre en blanco no se guarda: la sección conserva el que tenía.
+  Future<void> renameArea(String areaId, String name) async {
+    if (name.trim().isEmpty) return;
+    await _dao.renameArea(areaId, name);
+  }
+
+  Future<void> saveAreaNotes(String areaId, String text) =>
+      _ignoreIfLocked(() => _dao.updateAreaNotes(areaId, text));
+
+  /// Borra la sección y sus fotos, y luego sus archivos. Lanza
+  /// [InspectionException] si la sección es obligatoria.
+  Future<void> deleteArea(String areaId) async {
+    final removed = await _dao.deleteArea(areaId);
+    for (final media in removed) {
+      await _media.deleteFile(media.localPath);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // Fotos
   // ---------------------------------------------------------------------------
 
   /// Toma una foto con la cámara, la comprime a su ruta definitiva, guarda su
-  /// fila y borra la temporal. El permiso de cámara lo pide la pantalla antes.
-  Future<CaptureOutcome> capturePhoto(String reportId) async {
+  /// fila en la sección [areaId] (la primera si es null) y borra la temporal.
+  /// El permiso de cámara lo pide la pantalla antes.
+  Future<CaptureOutcome> capturePhoto(String reportId, {String? areaId}) async {
     if (_isCapturing) return CaptureOutcome.busy;
     _setCapturing(true);
     XFile? shot;
@@ -146,6 +177,7 @@ class InspectionProvider extends ChangeNotifier {
           NewInspectionPhoto(
             id: processed.id,
             reportId: reportId,
+            areaId: areaId,
             localPath: processed.relativePath,
             width: processed.width,
             height: processed.height,
@@ -185,6 +217,10 @@ class InspectionProvider extends ChangeNotifier {
     await _media.deleteFile(media.localPath);
   }
 
+  /// Pasa la foto al final de otra sección del mismo inventario.
+  Future<void> movePhoto(String mediaId, String areaId) =>
+      _dao.movePhoto(mediaId, areaId);
+
   // ---------------------------------------------------------------------------
   // Auxiliares
   // ---------------------------------------------------------------------------
@@ -210,8 +246,15 @@ class InspectionProvider extends ChangeNotifier {
     super.dispose();
   }
 
+  /// Mensaje para el asesor, con las secciones que falten si las hay.
+  static String describe(InspectionException e) =>
+      messageFor(e.error, areaNames: e.areaNames);
+
   /// Mensaje para el asesor.
-  static String messageFor(InspectionError error) => switch (error) {
+  static String messageFor(
+    InspectionError error, {
+    List<String> areaNames = const [],
+  }) => switch (error) {
     InspectionError.notFound => 'El inventario ya no existe.',
     InspectionError.notDraft =>
       'El inventario está finalizado. Reábrelo para editarlo.',
@@ -222,5 +265,13 @@ class InspectionProvider extends ChangeNotifier {
       'Llegaste al límite de ${InspectionConstants.maxPhotosPerReport} fotos.',
     InspectionError.missingProperty => 'Elige el inmueble antes de finalizar.',
     InspectionError.noPhotos => 'Toma al menos una foto antes de finalizar.',
+    InspectionError.requiredAreaEmpty =>
+      areaNames.isEmpty
+          ? 'Cada sección obligatoria necesita al menos una foto.'
+          : areaNames.length == 1
+          ? 'Falta al menos una foto en ${areaNames.single}.'
+          : 'Falta al menos una foto en: ${areaNames.join(', ')}.',
+    InspectionError.requiredAreaLocked =>
+      'Las secciones obligatorias no se pueden eliminar.',
   };
 }

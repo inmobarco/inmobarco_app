@@ -17,14 +17,26 @@ enum InspectionError {
   photoLimit,
   missingProperty,
   noPhotos,
+
+  /// Finalizar con una sección obligatoria sin fotos: ver
+  /// [InspectionException.areaNames].
+  requiredAreaEmpty,
+
+  /// Eliminar una sección obligatoria.
+  requiredAreaLocked,
 }
 
 class InspectionException implements Exception {
-  const InspectionException(this.error);
+  const InspectionException(this.error, {this.areaNames = const []});
   final InspectionError error;
 
+  /// Con [InspectionError.requiredAreaEmpty]: las secciones sin foto, en orden.
+  final List<String> areaNames;
+
   @override
-  String toString() => 'InspectionException(${error.name})';
+  String toString() => areaNames.isEmpty
+      ? 'InspectionException(${error.name})'
+      : 'InspectionException(${error.name}: ${areaNames.join(', ')})';
 }
 
 /// Fila de la lista de inventarios.
@@ -71,7 +83,7 @@ class NewInspectionPhoto {
   final String id;
   final String reportId;
 
-  /// Null: la primera sección del inventario (`general` en la etapa 1).
+  /// Null: la primera sección del inventario.
   final String? areaId;
   final String localPath;
   final String mime;
@@ -143,11 +155,22 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
     inspectionReports,
   )..where((r) => r.id.equals(reportId))).getSingleOrNull();
 
+  /// Secciones del inventario en orden, incluidas las que no tienen fotos.
+  Stream<List<InspectionArea>> watchAreas(String reportId) =>
+      _areasQuery(reportId).watch();
+
   Future<List<InspectionArea>> getAreas(String reportId) =>
-      (select(inspectionAreas)
-            ..where((a) => a.reportId.equals(reportId))
-            ..orderBy([(a) => OrderingTerm.asc(a.position)]))
-          .get();
+      _areasQuery(reportId).get();
+
+  SimpleSelectStatement<$InspectionAreasTable, InspectionArea> _areasQuery(
+    String reportId,
+  ) => select(inspectionAreas)
+    ..where((a) => a.reportId.equals(reportId))
+    ..orderBy([(a) => OrderingTerm.asc(a.position)]);
+
+  Future<InspectionArea?> getArea(String areaId) => (select(
+    inspectionAreas,
+  )..where((a) => a.id.equals(areaId))).getSingleOrNull();
 
   /// Fotos del inventario en orden de sección y posición, con su etiqueta.
   Stream<List<InspectionPhoto>> watchPhotos(String reportId) =>
@@ -207,8 +230,8 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
   // Inventario
   // ---------------------------------------------------------------------------
 
-  /// Crea un borrador con su sección `general`, en una sola transacción.
-  /// Retorna el id del inventario.
+  /// Crea un borrador con las secciones obligatorias del catálogo (Cocina,
+  /// Baño, Sala), en una sola transacción. Retorna el id del inventario.
   Future<String> createReport({
     required int advisorId,
     required String propertyLabel,
@@ -218,7 +241,7 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
   }) {
     final now = _now();
     final reportId = _newId();
-    const general = InspectionAreaCatalog.general;
+    final sections = InspectionAreaCatalog.requiredSections;
     return transaction(() async {
       await into(inspectionReports).insert(
         InspectionReportsCompanion.insert(
@@ -232,18 +255,20 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
           updatedAt: now,
         ),
       );
-      await into(inspectionAreas).insert(
-        InspectionAreasCompanion.insert(
-          id: _newId(),
-          reportId: reportId,
-          areaType: general.slug,
-          displayName: general.name,
-          position: 1,
-          isRequired: const Value(true),
-          createdAt: now,
-          updatedAt: now,
-        ),
-      );
+      for (var i = 0; i < sections.length; i++) {
+        await into(inspectionAreas).insert(
+          InspectionAreasCompanion.insert(
+            id: _newId(),
+            reportId: reportId,
+            areaType: sections[i].slug,
+            displayName: sections[i].displayNameFor(1),
+            position: i + 1,
+            isRequired: const Value(true),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+      }
       return reportId;
     });
   }
@@ -285,13 +310,25 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
 
   /// Guarda las etiquetas y marca el inventario como finalizado.
   ///
-  /// Exige inmueble y al menos una foto.
+  /// Exige inmueble y al menos una foto en cada sección obligatoria.
   Future<void> completeReport(String reportId) => transaction(() async {
     final report = await _requireDraft(reportId);
     if (report.propertyLabel.trim().isEmpty) {
       throw const InspectionException(InspectionError.missingProperty);
     }
     final photos = await getPhotos(reportId);
+    final areasWithPhotos = {for (final p in photos) p.area.id};
+    final emptyRequired = [
+      for (final area in await getAreas(reportId))
+        if (area.isRequired && !areasWithPhotos.contains(area.id))
+          area.displayName,
+    ];
+    if (emptyRequired.isNotEmpty) {
+      throw InspectionException(
+        InspectionError.requiredAreaEmpty,
+        areaNames: emptyRequired,
+      );
+    }
     if (photos.isEmpty) {
       throw const InspectionException(InspectionError.noPhotos);
     }
@@ -356,6 +393,96 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
       (delete(inspectionReports)..where((r) => r.id.equals(reportId))).go();
 
   // ---------------------------------------------------------------------------
+  // Secciones
+  // ---------------------------------------------------------------------------
+
+  /// Agrega al final una sección opcional del tipo [areaType] (un slug de
+  /// [InspectionAreaCatalog.sections]). Si ya hay del mismo tipo, recibe el
+  /// número siguiente al mayor ("Baño 2"). Retorna su id.
+  Future<String> addArea(String reportId, String areaType) {
+    final type = InspectionAreaCatalog.find(areaType);
+    if (type == null) {
+      throw ArgumentError.value(areaType, 'areaType', 'not in the catalog');
+    }
+    return transaction(() async {
+      await _requireDraft(reportId);
+      final areas = await getAreas(reportId);
+      var instance = 0;
+      var position = 0;
+      for (final area in areas) {
+        if (area.areaType == type.slug && area.instanceNumber > instance) {
+          instance = area.instanceNumber;
+        }
+        if (area.position > position) position = area.position;
+      }
+      instance++;
+
+      final now = _now();
+      final areaId = _newId();
+      await into(inspectionAreas).insert(
+        InspectionAreasCompanion.insert(
+          id: areaId,
+          reportId: reportId,
+          areaType: type.slug,
+          instanceNumber: Value(instance),
+          displayName: type.displayNameFor(instance),
+          position: position + 1,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      await _touchReport(reportId, now);
+      return areaId;
+    });
+  }
+
+  /// Cambia el nombre visible. No cambia las etiquetas: dependen del tipo y
+  /// del número de la sección, no del nombre.
+  Future<void> renameArea(String areaId, String displayName) {
+    final name = displayName.trim();
+    if (name.isEmpty) {
+      throw ArgumentError.value(displayName, 'displayName', 'is blank');
+    }
+    return _updateAreaDraft(
+      areaId,
+      InspectionAreasCompanion(displayName: Value(name)),
+    );
+  }
+
+  Future<void> updateAreaNotes(String areaId, String notes) =>
+      _updateAreaDraft(areaId, InspectionAreasCompanion(notes: Value(notes)));
+
+  /// Borra una sección opcional y sus fotos (en cascada). Retorna las fotos
+  /// borradas, para que quien llama borre sus archivos.
+  Future<List<InspectionMedia>> deleteArea(String areaId) =>
+      transaction(() async {
+        final area = await _requireArea(areaId);
+        await _requireDraft(area.reportId);
+        if (area.isRequired) {
+          throw const InspectionException(InspectionError.requiredAreaLocked);
+        }
+        final media = await (select(
+          inspectionMediaItems,
+        )..where((m) => m.areaId.equals(areaId))).get();
+        await (delete(inspectionAreas)..where((a) => a.id.equals(areaId))).go();
+        await _touchReport(area.reportId, _now());
+        return media;
+      });
+
+  Future<void> _updateAreaDraft(
+    String areaId,
+    InspectionAreasCompanion changes,
+  ) => transaction(() async {
+    final area = await _requireArea(areaId);
+    await _requireDraft(area.reportId);
+    final now = _now();
+    await (update(inspectionAreas)..where((a) => a.id.equals(areaId))).write(
+      changes.copyWith(updatedAt: Value(now)),
+    );
+    await _touchReport(area.reportId, now);
+  });
+
+  // ---------------------------------------------------------------------------
   // Fotos
   // ---------------------------------------------------------------------------
 
@@ -368,16 +495,18 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
     if (await countPhotos(photo.reportId) >= maxPhotos) {
       throw const InspectionException(InspectionError.photoLimit);
     }
-    final areaId = photo.areaId ?? (await getAreas(photo.reportId)).first.id;
+    final String areaId;
+    if (photo.areaId == null) {
+      areaId = (await getAreas(photo.reportId)).first.id;
+    } else {
+      areaId = photo.areaId!;
+      final area = await _requireArea(areaId);
+      if (area.reportId != photo.reportId) {
+        throw const InspectionException(InspectionError.notFound);
+      }
+    }
 
-    final maxPosition = inspectionMediaItems.position.max();
-    final current =
-        await (selectOnly(inspectionMediaItems)
-              ..addColumns([maxPosition])
-              ..where(inspectionMediaItems.areaId.equals(areaId)))
-            .map((row) => row.read(maxPosition))
-            .getSingle();
-
+    final current = await _maxPhotoPosition(areaId);
     final now = _now();
     await into(inspectionMediaItems).insert(
       InspectionMediaItemsCompanion.insert(
@@ -391,7 +520,7 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
         height: photo.height,
         sizeBytes: photo.sizeBytes,
         sha256: photo.sha256,
-        position: (current ?? 0) + 1,
+        position: current + 1,
         capturedAt: photo.capturedAt.toUtc(),
         tzOffsetMinutes: photo.tzOffsetMinutes,
         uploadStatus: const Value(InspectionUploadStatus.local),
@@ -427,20 +556,65 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
     await (delete(
       inspectionMediaItems,
     )..where((m) => m.id.equals(mediaId))).go();
-    await (update(inspectionMediaItems)..where(
-          (m) =>
-              m.areaId.equals(media.areaId) &
-              m.position.isBiggerThanValue(media.position),
-        ))
-        .write(
-          InspectionMediaItemsCompanion.custom(
-            position: inspectionMediaItems.position - const Constant(1),
-            updatedAt: Variable(now),
-          ),
-        );
+    await _closeGap(media, now);
     await _touchReport(media.reportId, now);
     return media;
   });
+
+  /// Pasa la foto al final de la sección [areaId], del mismo inventario. Las
+  /// siguientes de la sección de origen corren una posición, así que las
+  /// etiquetas de ambas secciones se recalculan sin huecos.
+  Future<void> movePhoto(String mediaId, String areaId) =>
+      transaction(() async {
+        final media = await _requireMedia(mediaId);
+        await _requireDraft(media.reportId);
+        final target = await _requireArea(areaId);
+        if (target.reportId != media.reportId) {
+          throw const InspectionException(InspectionError.notFound);
+        }
+        if (media.areaId == areaId) return;
+
+        final now = _now();
+        final position = await _maxPhotoPosition(areaId) + 1;
+        await (update(
+          inspectionMediaItems,
+        )..where((m) => m.id.equals(mediaId))).write(
+          InspectionMediaItemsCompanion(
+            areaId: Value(areaId),
+            position: Value(position),
+            updatedAt: Value(now),
+          ),
+        );
+        await _closeGap(media, now);
+        await _touchReport(media.reportId, now);
+      });
+
+  /// Corre una posición las fotos que estaban después de [removed] en su
+  /// sección, que ya no está en ella.
+  Future<void> _closeGap(InspectionMedia removed, DateTime now) =>
+      (update(inspectionMediaItems)..where(
+            (m) =>
+                m.areaId.equals(removed.areaId) &
+                m.position.isBiggerThanValue(removed.position),
+          ))
+          .write(
+            InspectionMediaItemsCompanion.custom(
+              position: inspectionMediaItems.position - const Constant(1),
+              updatedAt: Variable(now),
+            ),
+          );
+
+  /// Posición de la última foto de la sección, o 0 si no tiene.
+  Future<int> _maxPhotoPosition(String areaId) async {
+    final maxPosition = inspectionMediaItems.position.max();
+    final current =
+        await (selectOnly(inspectionMediaItems)
+              ..addColumns([maxPosition])
+              ..where(inspectionMediaItems.areaId.equals(areaId)))
+            .map((row) => row.read(maxPosition))
+            .getSingle();
+    return current ?? 0;
+  }
 
   // ---------------------------------------------------------------------------
   // Auxiliares
@@ -465,6 +639,14 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
       throw const InspectionException(InspectionError.notFound);
     }
     return media;
+  }
+
+  Future<InspectionArea> _requireArea(String areaId) async {
+    final area = await getArea(areaId);
+    if (area == null) {
+      throw const InspectionException(InspectionError.notFound);
+    }
+    return area;
   }
 
   Future<void> _touchReport(String reportId, DateTime now) =>

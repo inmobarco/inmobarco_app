@@ -41,6 +41,27 @@ void main() {
     expect(slugs, containsAll(['bano', 'habitacion', 'util', 'balcon']));
   });
 
+  group('catalog', () {
+    test('new reports start with Cocina, Baño and Sala', () {
+      expect(
+        [for (final s in InspectionAreaCatalog.requiredSections) s.slug],
+        ['cocina', 'bano', 'sala'],
+      );
+    });
+
+    test('find knows the sections but not general', () {
+      expect(InspectionAreaCatalog.find('lavadero')!.name, 'Lavadero');
+      expect(InspectionAreaCatalog.find('general'), isNull);
+      expect(InspectionAreaCatalog.find('piscina'), isNull);
+    });
+
+    test('later instances get a number in their name', () {
+      final bano = InspectionAreaCatalog.find('bano')!;
+      expect(bano.displayNameFor(1), 'Baño');
+      expect(bano.displayNameFor(2), 'Baño 2');
+    });
+  });
+
   group('compute', () {
     test('numbers photos by position, starting at 1', () {
       final labels = _labels([
