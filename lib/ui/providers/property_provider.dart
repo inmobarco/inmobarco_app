@@ -79,6 +79,12 @@ class PropertyProvider extends ChangeNotifier {
   /// Propiedades del inventario local (0 en modo degradado).
   int get inventoryCount => _inventory.length;
 
+  /// Todo lo que hay en el teléfono, sin filtros ni paginación: el inventario
+  /// local o, en modo degradado, las páginas ya traídas. No sale a la red.
+  List<Apartment> get cachedProperties => hasLocalInventory
+      ? List.unmodifiable(_inventory)
+      : List.unmodifiable(_remotePages);
+
   /// Página visible de la lista ya filtrada.
   List<Apartment> get properties => hasLocalInventory
       ? _matching.take(_visibleCount).toList()

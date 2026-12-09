@@ -65,6 +65,10 @@ Appointments use a local queue for offline mutations; the queue is compacted bef
 - Appointments: SharedPreferences-based cache
 - Auth session: user profile in `auth_session.json`; tokens only in `TokenStorage` (secure storage). Android auto-backup is disabled so a restore can't bring back a profile without its Keystore keys
 
+## Local Database (Drift)
+
+`AppDatabase` (`lib/data/local/`, file `inmobarco_local.sqlite`) holds the property inspections ("Inventarios"). Dates are stored as UTC ISO text (`build.yaml`). The app is in production, so every schema change bumps `schemaVersion`, runs `dart run drift_dev make-migrations` (saves `drift_schemas/` and regenerates `test/drift/`), and adds a step-by-step migration with its test. `drift` is pinned to match `drift_dev` 2.34.0, the newest the current Flutter SDK's analyzer allows. Photos live in `<documents>/inspections/{report_id}/{media_id}.jpg`; only relative paths go in the DB. Logout does not delete inspections.
+
 ## Navigation
 
 `HomeScreen` owns a bottom `NavigationBar` with two tabs: Properties and Calendar. There is no named route system — screens are navigated using `Navigator.push()` directly. Authentication state determines which tabs render.

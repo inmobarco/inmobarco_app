@@ -1,0 +1,292 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/constants/inspection_constants.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/utils/colombia_time.dart';
+import '../../data/local/daos/inspection_dao.dart';
+import '../providers/auth_provider.dart';
+import '../providers/inspection_provider.dart';
+import '../widgets/inspection_property_picker.dart';
+import 'inspection_editor_screen.dart';
+
+/// Inventarios del asesor, guardados en el teléfono.
+///
+/// Cerrar sesión no los borra: la lista se filtra por el asesor de la sesión.
+class InspectionsScreen extends StatefulWidget {
+  const InspectionsScreen({super.key});
+
+  @override
+  State<InspectionsScreen> createState() => _InspectionsScreenState();
+}
+
+class _InspectionsScreenState extends State<InspectionsScreen> {
+  int? _advisorId;
+  Stream<List<InspectionReportSummary>>? _reports;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final advisorId = context.watch<AuthProvider>().user?.id;
+    if (advisorId != _advisorId) {
+      _advisorId = advisorId;
+      _reports = advisorId == null
+          ? null
+          : context.read<InspectionProvider>().watchReports(advisorId);
+    }
+  }
+
+  Future<void> _create() async {
+    final advisorId = _advisorId;
+    if (advisorId == null) return;
+    final property = await pickInspectionProperty(context);
+    if (property == null || !mounted) return;
+    final reportId = await context.read<InspectionProvider>().createReport(
+      advisorId: advisorId,
+      property: property,
+    );
+    if (!mounted) return;
+    unawaited(
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => InspectionEditorScreen(reportId: reportId),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _delete(InspectionReportSummary summary) async {
+    final confirmed = await confirmDeleteInspection(
+      context,
+      photoCount: summary.photoCount,
+    );
+    if (!confirmed || !mounted) return;
+    await context.read<InspectionProvider>().deleteReport(summary.report.id);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('Inventario eliminado')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reports = _reports;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Inventarios')),
+      floatingActionButton: reports == null
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: _create,
+              icon: const Icon(Icons.add),
+              label: const Text('Nuevo inventario'),
+            ),
+      body: reports == null
+          ? const _Message(
+              icon: Icons.lock_outline,
+              text: 'Vuelve a iniciar sesión para ver tus inventarios.',
+            )
+          : StreamBuilder<List<InspectionReportSummary>>(
+              stream: reports,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return const _Message(
+                    icon: Icons.error_outline,
+                    text: 'No se pudieron leer los inventarios.',
+                  );
+                }
+                final items = snapshot.data;
+                if (items == null) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (items.isEmpty) {
+                  return const _Message(
+                    icon: Icons.photo_library_outlined,
+                    text:
+                        'Aún no tienes inventarios.\nToca "Nuevo inventario" '
+                        'para empezar.',
+                  );
+                }
+                return ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
+                  itemCount: items.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) => _ReportCard(
+                    summary: items[index],
+                    onDelete: () => _delete(items[index]),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
+
+/// Confirmación de borrado, compartida con el editor.
+Future<bool> confirmDeleteInspection(
+  BuildContext context, {
+  required int photoCount,
+}) async {
+  final photos = switch (photoCount) {
+    0 => 'el inventario',
+    1 => 'el inventario y su foto',
+    _ => 'el inventario y sus $photoCount fotos',
+  };
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Eliminar inventario'),
+      content: Text(
+        'Se borrarán $photos del teléfono. Esta acción no se puede deshacer.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Eliminar'),
+        ),
+      ],
+    ),
+  );
+  return confirmed ?? false;
+}
+
+class _ReportCard extends StatelessWidget {
+  const _ReportCard({required this.summary, required this.onDelete});
+
+  final InspectionReportSummary summary;
+  final VoidCallback onDelete;
+
+  static final _dateFormat = DateFormat("d MMM yyyy, h:mm a", 'es_ES');
+
+  @override
+  Widget build(BuildContext context) {
+    final report = summary.report;
+    final completed = report.status == InspectionStatus.completed;
+    final details = [
+      if (report.unitLabel != null && report.unitLabel!.isNotEmpty)
+        report.unitLabel!,
+      _dateFormat.format(colombiaWallTime(report.createdAt)),
+      summary.photoCount == 1 ? '1 foto' : '${summary.photoCount} fotos',
+    ].join(' · ');
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => InspectionEditorScreen(reportId: report.id),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      report.propertyLabel,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textColor,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      details,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textColor2,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    InspectionStatusChip(completed: completed),
+                  ],
+                ),
+              ),
+              PopupMenuButton<String>(
+                onSelected: (_) => onDelete(),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: ListTile(
+                      leading: Icon(
+                        Icons.delete_outline,
+                        color: AppColors.error,
+                      ),
+                      title: Text('Eliminar'),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class InspectionStatusChip extends StatelessWidget {
+  const InspectionStatusChip({super.key, required this.completed});
+  final bool completed;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = completed ? AppColors.success : AppColors.warning;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        completed ? 'Finalizado' : 'Borrador',
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: color,
+        ),
+      ),
+    );
+  }
+}
+
+class _Message extends StatelessWidget {
+  const _Message({required this.icon, required this.text});
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 48, color: AppColors.textColor2),
+          const SizedBox(height: 12),
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppColors.textColor2),
+          ),
+        ],
+      ),
+    ),
+  );
+}

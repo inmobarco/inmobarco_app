@@ -10,8 +10,10 @@ import 'core/encription.dart';
 import 'core/services/global_data_service.dart';
 import 'core/services/image_cache_config.dart';
 import 'core/services/notification_service.dart';
+import 'data/local/app_database.dart';
 import 'data/services/api_service.dart';
 import 'data/services/cache_service.dart';
+import 'data/services/inspection_media_service.dart';
 import 'data/services/wasi_api_service.dart';
 import 'data/services/sync_service.dart';
 import 'ui/providers/property_provider.dart';
@@ -19,6 +21,7 @@ import 'data/repositories/appointment_repository.dart';
 import 'ui/providers/appointment_provider.dart';
 import 'ui/providers/auth_provider.dart';
 import 'ui/providers/client_provider.dart';
+import 'ui/providers/inspection_provider.dart';
 import 'ui/screens/home_screen.dart';
 import 'ui/screens/login_screen.dart';
 import 'ui/session_flow.dart';
@@ -70,6 +73,8 @@ void main() async {
   final globalDataService = GlobalDataService(cacheService: cacheService);
   final notificationService = NotificationService();
   final syncService = SyncService(notificationService: notificationService);
+  // Base local (Drift): se abre al primer uso, no retrasa el arranque.
+  final appDatabase = AppDatabase();
 
   // Verificar versión: si cambió, limpiar caché
   final cachedVersion = await cacheService.getAppVersion();
@@ -97,6 +102,7 @@ void main() async {
     notificationService: notificationService,
     cacheService: cacheService,
     syncService: syncService,
+    appDatabase: appDatabase,
   ));
 
   ApiService.onSessionEnded = _onSessionEnded;
@@ -112,6 +118,7 @@ class InmobarcoApp extends StatelessWidget {
   final NotificationService notificationService;
   final CacheService cacheService;
   final SyncService syncService;
+  final AppDatabase appDatabase;
 
   const InmobarcoApp({
     super.key,
@@ -119,6 +126,7 @@ class InmobarcoApp extends StatelessWidget {
     required this.notificationService,
     required this.cacheService,
     required this.syncService,
+    required this.appDatabase,
   });
 
   @override
@@ -165,6 +173,12 @@ class InmobarcoApp extends StatelessWidget {
             ),
             cacheService: cacheService,
             syncService: syncService,
+          ),
+        ),
+        ChangeNotifierProvider(
+          create: (context) => InspectionProvider(
+            dao: appDatabase.inspectionDao,
+            media: InspectionMediaService(),
           ),
         ),
       ],

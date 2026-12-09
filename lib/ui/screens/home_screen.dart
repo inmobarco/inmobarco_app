@@ -11,6 +11,7 @@ import 'clients_screen.dart';
 import 'dashboard_screen.dart';
 import 'calculators_screen.dart';
 import 'guides_screen.dart';
+import 'inspections_screen.dart';
 import 'route_planner_screen.dart';
 import 'residentials_screen.dart';
 import 'login_screen.dart';
@@ -207,6 +208,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     title: 'Rutero',
                     subtitle: 'Ruta planeada del día',
                     screen: const RoutePlannerScreen(),
+                  ),
+                  _drawerItem(
+                    context,
+                    icon: Icons.photo_library_outlined,
+                    title: 'Inventarios',
+                    subtitle: 'Inventario fotográfico de inmuebles',
+                    screen: const InspectionsScreen(),
                   ),
                   _drawerItem(
                     context,

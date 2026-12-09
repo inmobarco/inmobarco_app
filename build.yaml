@@ -1,0 +1,13 @@
+targets:
+  $default:
+    builders:
+      drift_dev:
+        options:
+          # Fechas como texto ISO-8601: conservan milisegundos y la marca UTC
+          # ("...Z"), y se pueden ordenar como texto. No se puede cambiar
+          # después sin migrar todos los datos.
+          store_date_time_values_as_text: true
+          databases:
+            app_database: lib/data/local/app_database.dart
+          schema_dir: drift_schemas/
+          test_dir: test/drift/
