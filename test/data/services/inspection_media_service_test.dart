@@ -90,5 +90,121 @@ void main() {
       expect(await other.exists(), isTrue);
       expect(await service.listReportFiles('r1'), isEmpty);
     });
+
+    Future<String> cameraTemp(String name) async {
+      final temp = File('${docs.path}/cache/$name');
+      await temp.create(recursive: true);
+      await temp.writeAsBytes([1, 2, 3]);
+      return temp.path;
+    }
+
+    test('stash moves the camera file into incoming with its data', () async {
+      final ids = ['m1'].iterator;
+      service = InspectionMediaService(
+        documentsDirectory: () async => docs,
+        newId: () => (ids..moveNext()).current,
+      );
+      final tempPath = await cameraTemp('CAP_1.jpg');
+      final capturedAt = DateTime(2026, 12, 9, 10, 30, 15, 123, 456);
+
+      final shot = await service.stash(
+        tempPath,
+        reportId: 'r1',
+        areaId: 'area-1',
+        capturedAt: capturedAt,
+      );
+
+      expect(await File(tempPath).exists(), isFalse);
+      expect(await File(shot.path).readAsBytes(), [1, 2, 3]);
+      expect(shot.path, contains('inspections'));
+      expect(shot.path, contains('incoming'));
+      expect(shot.mediaId, 'm1');
+      expect(shot.reportId, 'r1');
+      expect(shot.areaId, 'area-1');
+      expect(shot.capturedAt, capturedAt.toUtc());
+      expect(shot.capturedAt.isUtc, isTrue);
+      expect(shot.tzOffsetMinutes, capturedAt.timeZoneOffset.inMinutes);
+    });
+
+    test('listPending reads the shots back in capture order', () async {
+      final first = DateTime.utc(2026, 12, 9, 15);
+      await service.stash(
+        await cameraTemp('b.jpg'),
+        reportId: 'r1',
+        areaId: 'a2',
+        capturedAt: first.add(const Duration(seconds: 5)),
+      );
+      await service.stash(
+        await cameraTemp('a.jpg'),
+        reportId: 'r1',
+        areaId: 'a1',
+        capturedAt: first,
+      );
+      // Un archivo ajeno no rompe la lectura.
+      await File(
+        '${docs.path}/inspections/r1/incoming/basura.jpg',
+      ).writeAsBytes([0]);
+
+      final pending = await service.listPending('r1');
+      expect([for (final s in pending) s.areaId], ['a1', 'a2']);
+      expect(pending.first.capturedAt, first);
+      expect(await service.listPending('r2'), isEmpty);
+
+      await service.discardPending(pending.first);
+      expect(await service.listPending('r1'), hasLength(1));
+    });
+
+    test('pending shots are not listed as report files', () async {
+      await service.fileFor('inspections/r1/m1.jpg').create(recursive: true);
+      await service.stash(
+        await cameraTemp('c.jpg'),
+        reportId: 'r1',
+        areaId: 'a1',
+        capturedAt: DateTime.now(),
+      );
+      expect(await service.listReportFiles('r1'), ['inspections/r1/m1.jpg']);
+    });
+
+    test('deleteReportFiles also removes pending shots', () async {
+      await service.stash(
+        await cameraTemp('d.jpg'),
+        reportId: 'r1',
+        areaId: 'a1',
+        capturedAt: DateTime.now(),
+      );
+      await service.deleteReportFiles('r1');
+      expect(await service.listPending('r1'), isEmpty);
+    });
+
+    test('listReportIds lists the report folders', () async {
+      expect(await service.listReportIds(), isEmpty);
+      await service.fileFor('inspections/r1/m1.jpg').create(recursive: true);
+      await service.fileFor('inspections/r2/m2.jpg').create(recursive: true);
+      expect(await service.listReportIds(), unorderedEquals(['r1', 'r2']));
+    });
+  });
+
+  group('PendingShot', () {
+    test('the file name round-trips, including negative offsets', () {
+      final name = PendingShot.fileNameFor(
+        mediaId: '0b5e-uuid',
+        areaId: '7f3a-uuid',
+        capturedAt: DateTime.utc(2026, 12, 9, 15, 0, 0, 1, 2),
+        tzOffsetMinutes: -300,
+      );
+      final shot = PendingShot.parse('/x/incoming/$name', 'r1')!;
+      expect(shot.mediaId, '0b5e-uuid');
+      expect(shot.areaId, '7f3a-uuid');
+      expect(shot.capturedAt, DateTime.utc(2026, 12, 9, 15, 0, 0, 1, 2));
+      expect(shot.tzOffsetMinutes, -300);
+      expect(shot.reportId, 'r1');
+      expect(shot.path, '/x/incoming/$name');
+    });
+
+    test('rejects names that are not pending shots', () {
+      expect(PendingShot.parse('/x/m1.jpg', 'r1'), isNull);
+      expect(PendingShot.parse('/x/a__b__notanumber__0.jpg', 'r1'), isNull);
+      expect(PendingShot.parse('/x/__b__1__0.jpg', 'r1'), isNull);
+    });
   });
 }

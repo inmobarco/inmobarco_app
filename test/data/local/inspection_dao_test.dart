@@ -597,4 +597,38 @@ void main() {
     expect(photo.tzOffsetMinutes, -300);
     expect(photo.createdAt.isUtc, isTrue);
   });
+
+  test('watchReports sums the size of the photos', () async {
+    final id = await newReport();
+    final empty = await newReport();
+    await addPhoto(id);
+    await addPhoto(id);
+    final list = await dao.watchReports(7).first;
+    final byId = {for (final s in list) s.report.id: s};
+    expect(byId[id]!.sizeBytes, 1000000);
+    expect(byId[empty]!.sizeBytes, 0);
+  });
+
+  test('mediaExists', () async {
+    final id = await newReport();
+    final mediaId = await addPhoto(id);
+    expect(await dao.mediaExists(mediaId), isTrue);
+    expect(await dao.mediaExists('nope'), isFalse);
+  });
+
+  test('deleteReportsOfAdvisor only deletes that advisor', () async {
+    final a = await newReport();
+    final b = await newReport();
+    final other = await newReport(advisorId: 99);
+    await addPhoto(a);
+    await addPhoto(other);
+
+    final deleted = await dao.deleteReportsOfAdvisor(7);
+
+    expect(deleted, unorderedEquals([a, b]));
+    expect(await dao.allReportIds(), {other});
+    final media = await db.select(db.inspectionMediaItems).get();
+    expect(media.map((m) => m.reportId).toSet(), {other});
+    expect(await dao.deleteReportsOfAdvisor(7), isEmpty);
+  });
 }

@@ -123,7 +123,7 @@ void main() {
     expect(find.text('Sala'), findsOneWidget);
     expect(find.text('Falta foto'), findsNWidgets(3));
     expect(
-      find.text('0 / ${InspectionConstants.maxPhotosPerReport} fotos'),
+      find.text('0 / ${InspectionConstants.maxPhotosPerReport} fotos · 0 KB'),
       findsOneWidget,
     );
 
@@ -149,7 +149,7 @@ void main() {
     expect(find.text('1 foto'), findsOneWidget);
     expect(find.text('cocina_1'), findsOneWidget);
     expect(
-      find.text('1 / ${InspectionConstants.maxPhotosPerReport} fotos'),
+      find.text('1 / ${InspectionConstants.maxPhotosPerReport} fotos · 489 KB'),
       findsOneWidget,
     );
 

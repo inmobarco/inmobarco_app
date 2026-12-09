@@ -66,9 +66,7 @@ String digitsOnly(String value, {int? maxLength}) {
 }
 
 String numericString(String value) {
-  final cleaned = value
-      .replaceAll(RegExp(r'[^0-9.,]'), '')
-      .replaceAll(',', '');
+  final cleaned = value.replaceAll(RegExp(r'[^0-9.,]'), '').replaceAll(',', '');
   return cleaned;
 }
 
@@ -162,4 +160,17 @@ String? lookupNameById(List<Map<String, dynamic>> items, String? targetId) {
     }
   }
   return null;
+}
+
+/// Tamaño de archivo legible en español: "850 KB", "45,3 MB", "1,2 GB".
+String formatBytes(int bytes) {
+  const kb = 1024;
+  const mb = kb * 1024;
+  const gb = mb * 1024;
+  String decimal(double value) => value >= 100
+      ? value.round().toString()
+      : value.toStringAsFixed(1).replaceAll('.', ',');
+  if (bytes >= gb) return '${decimal(bytes / gb)} GB';
+  if (bytes >= mb) return '${decimal(bytes / mb)} MB';
+  return '${(bytes / kb).ceil()} KB';
 }

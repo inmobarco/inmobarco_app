@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Permisos necesarios -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -6,8 +7,11 @@
          10 o inferior lo necesita, y se pide al tocar "descargar". Desde
          Android 11 la app guarda sus propias imágenes sin permiso, y el
          selector de fotos (image_picker) tampoco requiere uno. -->
+    <!-- tools:replace: el plugin camera declara este mismo permiso hasta la
+         API 28; se conserva el límite de la app. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="29" />
+        android:maxSdkVersion="29"
+        tools:replace="android:maxSdkVersion" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="29" />
 
@@ -22,6 +26,12 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- El plugin camera (inventarios) pide micrófono para grabar video y
+         exige una cámara para instalar la app: no se graba video y la app
+         sirve sin cámara. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false"
+        tools:replace="android:required" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
     <application

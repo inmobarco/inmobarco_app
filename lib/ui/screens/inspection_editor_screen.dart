@@ -8,11 +8,13 @@ import 'package:provider/provider.dart';
 import '../../core/constants/inspection_constants.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/colombia_time.dart';
+import '../../core/utils/formatters.dart';
 import '../../data/local/app_database.dart';
 import '../../data/local/daos/inspection_dao.dart';
 import '../providers/inspection_provider.dart';
 import '../widgets/inspection_area_icon.dart';
 import '../widgets/inspection_property_picker.dart';
+import 'inspection_camera_screen.dart';
 import 'inspection_photo_screen.dart';
 import 'inspections_screen.dart';
 
@@ -47,6 +49,7 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
   StreamSubscription<InspectionReport?>? _reportSub;
   StreamSubscription<List<InspectionArea>>? _areasSub;
   StreamSubscription<List<InspectionPhoto>>? _photosSub;
+  StreamSubscription<String>? _captureErrorsSub;
   InspectionReport? _report;
   List<InspectionArea> _areas = const [];
   List<InspectionPhoto> _photos = const [];
@@ -59,9 +62,6 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
 
   /// Secciones plegadas. Por defecto todas se muestran abiertas.
   final _collapsed = <String>{};
-
-  /// Sección en la que se está tomando una foto, para su indicador.
-  String? _capturingAreaId;
 
   Timer? _unitTimer;
   Timer? _notesTimer;
@@ -82,9 +82,20 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
         _photosLoaded = true;
       });
     });
-    _provider.ensureReady().then((_) {
+    // La cámara tiene su propio aviso: aquí solo si el editor está a la vista.
+    _captureErrorsSub = _provider.captureErrors.listen((reportId) {
+      if (reportId == widget.reportId &&
+          mounted &&
+          (ModalRoute.of(context)?.isCurrent ?? true)) {
+        _showMessage('No se pudo guardar una foto. Tómala de nuevo.');
+      }
+    });
+    _provider.ensureReady().then((_) async {
       if (mounted) setState(() {});
-      _loadOrphans();
+      // Fotos que quedaron sin guardar si la app se cerró con la cámara
+      // abierta.
+      await _provider.resumePending(widget.reportId);
+      await _loadOrphans();
     });
   }
 
@@ -153,6 +164,7 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
     _reportSub?.cancel();
     _areasSub?.cancel();
     _photosSub?.cancel();
+    _captureErrorsSub?.cancel();
     _unitController.dispose();
     _notesController.dispose();
     for (final c in _areaNotes.values) {
@@ -228,32 +240,31 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
     await _run(() => _provider.setProperty(widget.reportId, property));
   }
 
-  Future<void> _takePhoto(InspectionArea area) async {
-    if (_provider.isCapturing || !_isDraft) return;
+  /// Abre la cámara de la app para tomar fotos seguidas de [area].
+  Future<void> _openCamera(InspectionArea area) async {
+    if (!_isDraft || _busy) return;
     if (!await _ensureCameraPermission()) return;
-    setState(() => _capturingAreaId = area.id);
-    final CaptureOutcome outcome;
-    try {
-      outcome = await _provider.capturePhoto(widget.reportId, areaId: area.id);
-    } finally {
-      if (mounted) setState(() => _capturingAreaId = null);
+    if (!await _provider.hasSpaceForPhoto()) {
+      _showMessage(InspectionProvider.noSpaceMessage);
+      return;
+    }
+    if (await _provider.remainingPhotos(widget.reportId) <= 0) {
+      _showMessage(InspectionProvider.messageFor(InspectionError.photoLimit));
+      return;
     }
     if (!mounted) return;
-    switch (outcome) {
-      case CaptureOutcome.captured:
-        // Que la foto nueva se vea aunque la sección estuviera plegada.
-        if (_collapsed.remove(area.id)) setState(() {});
-      case CaptureOutcome.cancelled:
-      case CaptureOutcome.busy:
-        break;
-      case CaptureOutcome.limitReached:
-        _showMessage(InspectionProvider.messageFor(InspectionError.photoLimit));
-      case CaptureOutcome.notDraft:
-        _showMessage(InspectionProvider.messageFor(InspectionError.notDraft));
-      case CaptureOutcome.failed:
-        _showMessage('No se pudo guardar la foto. Intenta de nuevo.');
-        _loadOrphans();
-    }
+    // Que las fotos nuevas se vean aunque la sección estuviera plegada.
+    if (_collapsed.remove(area.id)) setState(() {});
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => InspectionCameraScreen(
+          reportId: widget.reportId,
+          areaId: area.id,
+          areaName: area.displayName,
+        ),
+      ),
+    );
   }
 
   Future<bool> _ensureCameraPermission() async {
@@ -660,6 +671,10 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
   Widget _buildSectionsHeader() {
     const max = InspectionConstants.maxPhotosPerReport;
     final full = _photos.length >= max;
+    var sizeBytes = 0;
+    for (final photo in _photos) {
+      sizeBytes += photo.media.sizeBytes;
+    }
     return Row(
       children: [
         const Text(
@@ -670,12 +685,15 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
             color: AppColors.textColor,
           ),
         ),
-        const Spacer(),
-        Text(
-          '${_photos.length} / $max fotos',
-          style: TextStyle(
-            fontWeight: FontWeight.w600,
-            color: full ? AppColors.warning : AppColors.textColor2,
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            '${_photos.length} / $max fotos · ${formatBytes(sizeBytes)}',
+            textAlign: TextAlign.end,
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              color: full ? AppColors.warning : AppColors.textColor2,
+            ),
           ),
         ),
       ],
@@ -763,9 +781,11 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
     bool expanded,
   ) {
     final missing = area.isRequired && photoCount == 0;
-    final capturing = context.watch<InspectionProvider>().isCapturing;
-    final full = _photos.length >= InspectionConstants.maxPhotosPerReport;
-    final capturingHere = _capturingAreaId == area.id;
+    final provider = context.watch<InspectionProvider>();
+    final pending = provider.pendingCountForArea(area.id);
+    final full =
+        _photos.length + provider.pendingCount(widget.reportId) >=
+        InspectionConstants.maxPhotosPerReport;
     return Material(
       color: AppColors.backgroundLevel1,
       shape: RoundedRectangleBorder(
@@ -828,7 +848,15 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
                             color: AppColors.textColor2,
                           ),
                         ),
-                        if (missing)
+                        if (pending > 0)
+                          Text(
+                            'Guardando $pending…',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.info,
+                            ),
+                          )
+                        else if (missing)
                           const _MissingPhotoChip()
                         else if (area.isRequired)
                           const Text(
@@ -844,28 +872,17 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
                 ),
               ),
               if (_isDraft) ...[
-                capturingHere
-                    ? const Padding(
-                        padding: EdgeInsets.all(12),
-                        child: SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                      )
-                    : IconButton(
-                        tooltip: full
-                            ? 'Límite de fotos alcanzado'
-                            : 'Tomar foto en ${area.displayName}',
-                        color: AppColors.primaryColor,
-                        icon: const Icon(Icons.photo_camera_outlined),
-                        onPressed: readOnly || capturing || full
-                            ? null
-                            : () => _takePhoto(area),
-                      ),
+                IconButton(
+                  tooltip: full
+                      ? 'Límite de fotos alcanzado'
+                      : 'Tomar fotos en ${area.displayName}',
+                  color: AppColors.primaryColor,
+                  icon: const Icon(Icons.photo_camera_outlined),
+                  onPressed: readOnly || full ? null : () => _openCamera(area),
+                ),
                 PopupMenuButton<_AreaAction>(
                   tooltip: 'Opciones de la sección',
-                  enabled: !readOnly && !capturing,
+                  enabled: !readOnly,
                   onSelected: (action) => switch (action) {
                     _AreaAction.rename => _renameArea(area),
                     _AreaAction.delete => _deleteArea(area, photoCount),
@@ -931,11 +948,23 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
   }
 
   Widget _buildDraftActions() {
-    final capturing = context.watch<InspectionProvider>().isCapturing;
+    final saving = context.select<InspectionProvider, int>(
+      (p) => p.pendingCount(widget.reportId),
+    );
     return FilledButton.icon(
-      onPressed: capturing || _busy ? null : _complete,
-      icon: const Icon(Icons.check_circle_outline),
-      label: const Text('Finalizar'),
+      onPressed: saving > 0 || _busy ? null : _complete,
+      icon: saving > 0
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.check_circle_outline),
+      label: Text(
+        saving > 0
+            ? 'Guardando ${saving == 1 ? '1 foto' : '$saving fotos'}…'
+            : 'Finalizar',
+      ),
     );
   }
 

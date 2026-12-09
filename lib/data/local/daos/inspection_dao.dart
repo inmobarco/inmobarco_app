@@ -44,10 +44,14 @@ class InspectionReportSummary {
   const InspectionReportSummary({
     required this.report,
     required this.photoCount,
+    required this.sizeBytes,
   });
 
   final InspectionReport report;
   final int photoCount;
+
+  /// Lo que ocupan sus fotos en el teléfono.
+  final int sizeBytes;
 }
 
 /// Foto con su sección y su etiqueta: la guardada si el inventario está
@@ -121,9 +125,11 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
   // Consultas
   // ---------------------------------------------------------------------------
 
-  /// Inventarios del asesor, los más recientes primero, con su número de fotos.
+  /// Inventarios del asesor, los más recientes primero, con su número de
+  /// fotos y lo que ocupan.
   Stream<List<InspectionReportSummary>> watchReports(int advisorId) {
     final photoCount = inspectionMediaItems.id.count();
+    final sizeBytes = inspectionMediaItems.sizeBytes.sum();
     final query =
         select(inspectionReports).join([
             leftOuterJoin(
@@ -132,7 +138,7 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
               useColumns: false,
             ),
           ])
-          ..addColumns([photoCount])
+          ..addColumns([photoCount, sizeBytes])
           ..where(inspectionReports.advisorId.equals(advisorId))
           ..groupBy([inspectionReports.id])
           ..orderBy([OrderingTerm.desc(inspectionReports.createdAt)]);
@@ -142,6 +148,7 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
           InspectionReportSummary(
             report: row.readTable(inspectionReports),
             photoCount: row.read(photoCount) ?? 0,
+            sizeBytes: row.read(sizeBytes) ?? 0,
           ),
       ],
     );
@@ -178,6 +185,12 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
 
   Future<List<InspectionPhoto>> getPhotos(String reportId) async =>
       _toPhotos(await _photosQuery(reportId).get());
+
+  Future<bool> mediaExists(String mediaId) async =>
+      await (select(
+        inspectionMediaItems,
+      )..where((m) => m.id.equals(mediaId))).getSingleOrNull() !=
+      null;
 
   Future<int> countPhotos(String reportId) async {
     final count = inspectionMediaItems.id.count();
@@ -391,6 +404,29 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
   /// los borra quien llama.
   Future<void> deleteReport(String reportId) =>
       (delete(inspectionReports)..where((r) => r.id.equals(reportId))).go();
+
+  /// Borra todos los inventarios del asesor (al cerrar sesión). Retorna sus
+  /// ids, para que quien llama borre sus carpetas.
+  Future<List<String>> deleteReportsOfAdvisor(int advisorId) =>
+      transaction(() async {
+        final ids =
+            await (selectOnly(inspectionReports)
+                  ..addColumns([inspectionReports.id])
+                  ..where(inspectionReports.advisorId.equals(advisorId)))
+                .map((row) => row.read(inspectionReports.id)!)
+                .get();
+        await (delete(
+          inspectionReports,
+        )..where((r) => r.advisorId.equals(advisorId))).go();
+        return ids;
+      });
+
+  /// Ids de todos los inventarios guardados, de cualquier asesor.
+  Future<Set<String>> allReportIds() async => {
+    ...await (selectOnly(inspectionReports)..addColumns([inspectionReports.id]))
+        .map((row) => row.read(inspectionReports.id)!)
+        .get(),
+  };
 
   // ---------------------------------------------------------------------------
   // Secciones

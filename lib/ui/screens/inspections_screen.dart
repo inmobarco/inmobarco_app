@@ -7,15 +7,18 @@ import 'package:provider/provider.dart';
 import '../../core/constants/inspection_constants.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/colombia_time.dart';
+import '../../core/utils/formatters.dart';
 import '../../data/local/daos/inspection_dao.dart';
 import '../providers/auth_provider.dart';
 import '../providers/inspection_provider.dart';
 import '../widgets/inspection_property_picker.dart';
 import 'inspection_editor_screen.dart';
 
-/// Inventarios del asesor, guardados en el teléfono.
+/// Inventarios del asesor, guardados en el teléfono, con lo que ocupa cada
+/// uno.
 ///
-/// Cerrar sesión no los borra: la lista se filtra por el asesor de la sesión.
+/// La lista se filtra por el asesor de la sesión. Cerrar sesión los borra;
+/// si la sesión vence, se conservan.
 class InspectionsScreen extends StatefulWidget {
   const InspectionsScreen({super.key});
 
@@ -26,6 +29,15 @@ class InspectionsScreen extends StatefulWidget {
 class _InspectionsScreenState extends State<InspectionsScreen> {
   int? _advisorId;
   Stream<List<InspectionReportSummary>>? _reports;
+  bool _creating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Fotos que quedaron sin guardar si la app se cerró con la cámara
+    // abierta: así los conteos y tamaños salen completos.
+    context.read<InspectionProvider>().resumeAllPending();
+  }
 
   @override
   void didChangeDependencies() {
@@ -41,7 +53,44 @@ class _InspectionsScreenState extends State<InspectionsScreen> {
 
   Future<void> _create() async {
     final advisorId = _advisorId;
-    if (advisorId == null) return;
+    if (advisorId == null || _creating) return;
+    setState(() => _creating = true);
+    try {
+      await _createFor(advisorId);
+    } finally {
+      if (mounted) setState(() => _creating = false);
+    }
+  }
+
+  Future<void> _createFor(int advisorId) async {
+    final provider = context.read<InspectionProvider>();
+    if (!await provider.hasSpaceToStart()) {
+      if (!mounted) return;
+      final free = await provider.freeBytes();
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          icon: const Icon(Icons.sd_card_alert_outlined),
+          title: const Text('Espacio insuficiente'),
+          content: Text(
+            '${free == null ? 'El teléfono tiene poco espacio libre' : 'Quedan ${formatBytes(free)} libres en el teléfono'}. '
+            'Para empezar un inventario necesitas al menos '
+            '${formatBytes(InspectionConstants.minFreeBytesToStart)}. '
+            'Libera espacio (fotos, videos o apps que no uses) e intenta de '
+            'nuevo.',
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Entendido'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
     final property = await pickInspectionProperty(context);
     if (property == null || !mounted) return;
     final reportId = await context.read<InspectionProvider>().createReport(
@@ -80,7 +129,7 @@ class _InspectionsScreenState extends State<InspectionsScreen> {
       floatingActionButton: reports == null
           ? null
           : FloatingActionButton.extended(
-              onPressed: _create,
+              onPressed: _creating ? null : _create,
               icon: const Icon(Icons.add),
               label: const Text('Nuevo inventario'),
             ),
@@ -110,14 +159,34 @@ class _InspectionsScreenState extends State<InspectionsScreen> {
                         'para empezar.',
                   );
                 }
+                var totalBytes = 0;
+                for (final item in items) {
+                  totalBytes += item.sizeBytes;
+                }
                 return ListView.separated(
                   padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
-                  itemCount: items.length,
+                  itemCount: items.length + 1,
                   separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (context, index) => _ReportCard(
-                    summary: items[index],
-                    onDelete: () => _delete(items[index]),
-                  ),
+                  itemBuilder: (context, index) {
+                    if (index == 0) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Text(
+                          '${items.length == 1 ? '1 inventario' : '${items.length} inventarios'} · '
+                          'ocupan ${formatBytes(totalBytes)} en el teléfono',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textColor2,
+                          ),
+                        ),
+                      );
+                    }
+                    final item = items[index - 1];
+                    return _ReportCard(
+                      summary: item,
+                      onDelete: () => _delete(item),
+                    );
+                  },
                 );
               },
             ),
@@ -178,6 +247,7 @@ class _ReportCard extends StatelessWidget {
         report.unitLabel!,
       _dateFormat.format(colombiaWallTime(report.createdAt)),
       summary.photoCount == 1 ? '1 foto' : '${summary.photoCount} fotos',
+      formatBytes(summary.sizeBytes),
     ].join(' · ');
 
     return Card(

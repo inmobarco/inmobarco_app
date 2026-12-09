@@ -5,7 +5,6 @@ import 'dart:ui' as ui;
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
@@ -46,6 +45,69 @@ class JpegInfo {
   final String sha256;
 }
 
+/// Foto recién tomada, guardada en `inspections/{report_id}/incoming/` hasta
+/// que se comprima. Sus datos van en el nombre del archivo, así que una foto
+/// pendiente se puede retomar después de un cierre forzado de la app:
+/// `{media_id}__{area_id}__{captured_at_us}__{tz_offset_min}.jpg`.
+class PendingShot {
+  const PendingShot({
+    required this.mediaId,
+    required this.reportId,
+    required this.areaId,
+    required this.capturedAt,
+    required this.tzOffsetMinutes,
+    required this.path,
+  });
+
+  static const _separator = '__';
+
+  final String mediaId;
+  final String reportId;
+  final String areaId;
+
+  /// En UTC.
+  final DateTime capturedAt;
+  final int tzOffsetMinutes;
+
+  /// Ruta absoluta del archivo pendiente.
+  final String path;
+
+  static String fileNameFor({
+    required String mediaId,
+    required String areaId,
+    required DateTime capturedAt,
+    required int tzOffsetMinutes,
+  }) {
+    final stem = [
+      mediaId,
+      areaId,
+      capturedAt.toUtc().microsecondsSinceEpoch,
+      tzOffsetMinutes,
+    ].join(_separator);
+    return '$stem.${InspectionMediaSpec.extension}';
+  }
+
+  /// Null si el nombre no tiene el formato esperado.
+  static PendingShot? parse(String path, String reportId) {
+    final name = p.basenameWithoutExtension(path);
+    final parts = name.split(_separator);
+    if (parts.length != 4 || parts[0].isEmpty || parts[1].isEmpty) {
+      return null;
+    }
+    final micros = int.tryParse(parts[2]);
+    final offset = int.tryParse(parts[3]);
+    if (micros == null || offset == null) return null;
+    return PendingShot(
+      mediaId: parts[0],
+      reportId: reportId,
+      areaId: parts[1],
+      capturedAt: DateTime.fromMicrosecondsSinceEpoch(micros, isUtc: true),
+      tzOffsetMinutes: offset,
+      path: path,
+    );
+  }
+}
+
 class InspectionMediaException implements Exception {
   const InspectionMediaException(this.message);
   final String message;
@@ -54,22 +116,20 @@ class InspectionMediaException implements Exception {
   String toString() => 'InspectionMediaException: $message';
 }
 
-/// Captura, compresión, hash y archivos de las fotos del inventario.
+/// Compresión, hash y archivos de las fotos del inventario.
 ///
 /// Los archivos viven en `<documentos>/inspections/{report_id}/{media_id}.jpg`
 /// y en la base solo se guarda la ruta relativa: la absoluta cambia entre
-/// instalaciones.
+/// instalaciones. La carpeta es privada de la app: Android la borra al
+/// desinstalarla.
 class InspectionMediaService {
   InspectionMediaService({
-    ImagePicker? picker,
     Future<Directory> Function()? documentsDirectory,
     String Function()? newId,
-  }) : _picker = picker ?? ImagePicker(),
-       _documentsDirectory =
+  }) : _documentsDirectory =
            documentsDirectory ?? getApplicationDocumentsDirectory,
        _newId = newId ?? const Uuid().v4;
 
-  final ImagePicker _picker;
   final Future<Directory> Function() _documentsDirectory;
   final String Function() _newId;
 
@@ -99,38 +159,110 @@ class InspectionMediaService {
     return File(p.joinAll([root.path, ...p.posix.split(relativePath)]));
   }
 
-  Directory _reportDir(String reportId) => Directory(
-    p.join(_root!.path, InspectionConstants.mediaRootDir, reportId),
+  Directory get _mediaRoot =>
+      Directory(p.join(_root!.path, InspectionConstants.mediaRootDir));
+
+  Directory _reportDir(String reportId) =>
+      Directory(p.join(_mediaRoot.path, reportId));
+
+  Directory _incomingDir(String reportId) => Directory(
+    p.join(_reportDir(reportId).path, InspectionConstants.incomingDir),
   );
 
-  /// Abre la cámara del sistema. Sin `maxWidth` ni `imageQuality`: la única
-  /// compresión es la de [process]. Null si el asesor canceló.
-  Future<XFile?> takePicture() => _picker.pickImage(
-    source: ImageSource.camera,
-    preferredCameraDevice: CameraDevice.rear,
-    requestFullMetadata: false,
-  );
-
-  /// Comprime [shot] una sola vez directo a su ruta definitiva y calcula sus
-  /// datos. Si algo falla, borra lo que alcanzó a escribir.
-  ///
-  /// No borra la foto temporal: eso va en [discardTemp], después de insertar
-  /// la fila.
-  Future<ProcessedPhoto> process(XFile shot, String reportId) async {
+  /// Mueve la foto que dejó la cámara en la caché a la carpeta de pendientes
+  /// del inventario, con un id nuevo. Desde aquí ya no se pierde si la app
+  /// se cierra.
+  Future<PendingShot> stash(
+    String tempPath, {
+    required String reportId,
+    required String areaId,
+    required DateTime capturedAt,
+  }) async {
     await init();
+    final dir = _incomingDir(reportId);
+    await dir.create(recursive: true);
     final mediaId = _newId();
+    final target = File(
+      p.join(
+        dir.path,
+        PendingShot.fileNameFor(
+          mediaId: mediaId,
+          areaId: areaId,
+          capturedAt: capturedAt,
+          tzOffsetMinutes: capturedAt.timeZoneOffset.inMinutes,
+        ),
+      ),
+    );
+    final temp = File(tempPath);
+    try {
+      await temp.rename(target.path);
+    } on FileSystemException {
+      // Otro sistema de archivos: copiar y borrar.
+      await temp.copy(target.path);
+      await _deleteQuietly(temp);
+    }
+    return PendingShot.parse(target.path, reportId)!;
+  }
+
+  /// Fotos pendientes del inventario, en el orden en que se tomaron.
+  Future<List<PendingShot>> listPending(String reportId) async {
+    await init();
+    final dir = _incomingDir(reportId);
+    if (!await dir.exists()) return const [];
+    final shots = <PendingShot>[];
+    await for (final entity in dir.list()) {
+      if (entity is! File) continue;
+      final shot = PendingShot.parse(entity.path, reportId);
+      if (shot == null) {
+        debugPrint('⚠️ Archivo pendiente con nombre inválido: ${entity.path}');
+      } else {
+        shots.add(shot);
+      }
+    }
+    shots.sort((a, b) => a.capturedAt.compareTo(b.capturedAt));
+    return shots;
+  }
+
+  Future<void> discardPending(PendingShot shot) =>
+      _deleteQuietly(File(shot.path));
+
+  /// Borra un archivo temporal que no llegó a guardarse como pendiente.
+  Future<void> discardTemp(String tempPath) => _deleteQuietly(File(tempPath));
+
+  /// Ids de los inventarios que tienen carpeta en disco.
+  Future<List<String>> listReportIds() async {
+    await init();
+    final root = _mediaRoot;
+    if (!await root.exists()) return const [];
+    return [
+      await for (final entity in root.list())
+        if (entity is Directory) p.basename(entity.path),
+    ];
+  }
+
+  /// Comprime la foto de [sourcePath] una sola vez directo a su ruta
+  /// definitiva (`{report_id}/{media_id}.jpg`) y calcula sus datos. Si algo
+  /// falla, borra lo que alcanzó a escribir.
+  ///
+  /// No borra el original: eso va después de insertar la fila.
+  Future<ProcessedPhoto> process(
+    String sourcePath, {
+    required String reportId,
+    required String mediaId,
+  }) async {
+    await init();
     final relativePath = relativePathFor(reportId, mediaId);
     final target = fileFor(relativePath);
     try {
       await target.parent.create(recursive: true);
-      final source = await _encodedSize(shot.path);
+      final source = await _encodedSize(sourcePath);
       final minSide = InspectionMediaSpec.compressMinSide(
         source.width,
         source.height,
       );
       // El plugin comprime en un hilo nativo: no bloquea la interfaz.
       final result = await FlutterImageCompress.compressAndGetFile(
-        shot.path,
+        sourcePath,
         target.path,
         minWidth: minSide,
         minHeight: minSide,
@@ -187,9 +319,6 @@ class InspectionMediaService {
     }
   }
 
-  /// Borra la foto que dejó el picker en la caché.
-  Future<void> discardTemp(XFile shot) => _deleteQuietly(File(shot.path));
-
   Future<void> deleteFile(String relativePath) async {
     await init();
     await _deleteQuietly(fileFor(relativePath));
@@ -206,7 +335,8 @@ class InspectionMediaService {
     }
   }
 
-  /// Rutas relativas de los archivos que hay en la carpeta del inventario.
+  /// Rutas relativas de las fotos que hay en la carpeta del inventario (sin
+  /// las pendientes, que están en una subcarpeta).
   Future<List<String>> listReportFiles(String reportId) async {
     await init();
     final dir = _reportDir(reportId);

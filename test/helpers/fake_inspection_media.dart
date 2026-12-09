@@ -1,15 +1,27 @@
 import 'dart:io';
 
-import 'package:image_picker/image_picker.dart';
+import 'package:inmobarco_app/data/services/device_storage.dart';
 import 'package:inmobarco_app/data/services/inspection_media_service.dart';
 
-/// Servicio de fotos sin cámara ni plugin: registra lo que se borra.
+/// Servicio de fotos sin disco ni plugin: guarda en memoria las fotos
+/// pendientes y registra lo que se borra.
 class FakeInspectionMedia implements InspectionMediaService {
-  XFile? nextShot = XFile('/cache/shot.jpg');
+  /// Error que lanza [process], si hay.
   Object? processError;
-  Future<void> Function()? beforeProcessReturns;
+
+  /// Se espera antes de comprimir cada foto: sirve para detener la cola.
+  Future<void> Function(String mediaId)? beforeProcess;
+
+  /// Fotos pendientes "en disco", por inventario.
+  final pending = <String, List<PendingShot>>{};
+
+  /// Carpetas de inventario "en disco".
+  final reportDirs = <String>{};
+
+  final processed = <String>[];
   final deletedFiles = <String>[];
   final discardedTemps = <String>[];
+  final discardedPending = <String>[];
   final deletedReports = <String>[];
   List<String> filesOnDisk = [];
   var _seq = 0;
@@ -24,16 +36,60 @@ class FakeInspectionMedia implements InspectionMediaService {
   File fileFor(String relativePath) => File('/docs/$relativePath');
 
   @override
-  Future<XFile?> takePicture() async => nextShot;
+  Future<PendingShot> stash(
+    String tempPath, {
+    required String reportId,
+    required String areaId,
+    required DateTime capturedAt,
+  }) async {
+    final mediaId = 'media${++_seq}';
+    final shot = PendingShot(
+      mediaId: mediaId,
+      reportId: reportId,
+      areaId: areaId,
+      capturedAt: capturedAt.toUtc(),
+      tzOffsetMinutes: capturedAt.timeZoneOffset.inMinutes,
+      path: '/docs/inspections/$reportId/incoming/$mediaId.jpg',
+    );
+    addPending(shot);
+    return shot;
+  }
+
+  /// Simula una foto pendiente que quedó en disco.
+  void addPending(PendingShot shot) {
+    reportDirs.add(shot.reportId);
+    pending.putIfAbsent(shot.reportId, () => []).add(shot);
+  }
 
   @override
-  Future<ProcessedPhoto> process(XFile shot, String reportId) async {
+  Future<List<PendingShot>> listPending(String reportId) async =>
+      List.of(pending[reportId] ?? const []);
+
+  @override
+  Future<void> discardPending(PendingShot shot) async {
+    discardedPending.add(shot.mediaId);
+    pending[shot.reportId]?.removeWhere((s) => s.mediaId == shot.mediaId);
+  }
+
+  @override
+  Future<void> discardTemp(String tempPath) async =>
+      discardedTemps.add(tempPath);
+
+  @override
+  Future<List<String>> listReportIds() async => reportDirs.toList();
+
+  @override
+  Future<ProcessedPhoto> process(
+    String sourcePath, {
+    required String reportId,
+    required String mediaId,
+  }) async {
+    await beforeProcess?.call(mediaId);
     if (processError != null) throw processError!;
-    await beforeProcessReturns?.call();
-    final id = 'media${++_seq}';
+    processed.add(mediaId);
     return ProcessedPhoto(
-      id: id,
-      relativePath: InspectionMediaService.relativePathFor(reportId, id),
+      id: mediaId,
+      relativePath: InspectionMediaService.relativePathFor(reportId, mediaId),
       width: 2048,
       height: 1536,
       sizeBytes: 512000,
@@ -42,16 +98,27 @@ class FakeInspectionMedia implements InspectionMediaService {
   }
 
   @override
-  Future<void> discardTemp(XFile shot) async => discardedTemps.add(shot.path);
-
-  @override
   Future<void> deleteFile(String relativePath) async =>
       deletedFiles.add(relativePath);
 
   @override
-  Future<void> deleteReportFiles(String reportId) async =>
-      deletedReports.add(reportId);
+  Future<void> deleteReportFiles(String reportId) async {
+    deletedReports.add(reportId);
+    pending.remove(reportId);
+    reportDirs.remove(reportId);
+  }
 
   @override
   Future<List<String>> listReportFiles(String reportId) async => filesOnDisk;
+}
+
+/// Espacio libre fijo.
+class FakeDeviceStorage implements DeviceStorage {
+  FakeDeviceStorage([this.free]);
+
+  /// Null: no se pudo leer.
+  int? free;
+
+  @override
+  Future<int?> freeBytes() async => free;
 }

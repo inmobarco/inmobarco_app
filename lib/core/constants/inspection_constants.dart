@@ -63,6 +63,18 @@ class InspectionConstants {
   /// Carpeta, dentro de los documentos de la app, donde viven las fotos:
   /// `inspections/{report_id}/{media_id}.jpg`.
   static const String mediaRootDir = 'inspections';
+
+  /// Subcarpeta de `inspections/{report_id}/` con las fotos recién tomadas
+  /// que aún no se comprimen. Sobreviven a un cierre forzado de la app.
+  static const String incomingDir = 'incoming';
+
+  /// Espacio libre mínimo para empezar un inventario: 100 fotos ocupan unos
+  /// 30–70 MB, más el original de cada una mientras se comprime.
+  static const int minFreeBytesToStart = 150 * 1024 * 1024;
+
+  /// Espacio libre mínimo para tomar una foto: el original de la cámara pesa
+  /// hasta ~10 MB y convive un momento con su versión comprimida.
+  static const int minFreeBytesPerPhoto = 30 * 1024 * 1024;
 }
 
 /// Valores de `inspection_reports.report_type`.

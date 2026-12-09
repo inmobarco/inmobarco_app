@@ -1,44 +1,49 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:path/path.dart' as p;
 
 import '../../core/constants/inspection_constants.dart';
 import '../../data/local/app_database.dart';
 import '../../data/local/daos/inspection_dao.dart';
+import '../../data/services/device_storage.dart';
 import '../../data/services/inspection_media_service.dart';
 import '../../domain/models/inspection_property.dart';
 
-/// Resultado de tomar una foto.
-enum CaptureOutcome {
-  captured,
-  cancelled,
-  busy,
-  limitReached,
-  notDraft,
-  failed,
-}
+/// Resultado de entregar una foto recién tomada.
+enum CaptureOutcome { queued, limitReached, notDraft, failed }
 
 /// Estado y acciones del inventario de inmuebles.
 ///
 /// Los datos viven en Drift y las pantallas los leen con los `watch*`, que se
 /// actualizan solos en cada cambio. Todo se guarda al momento: no hay botón
-/// "Guardar". El único estado propio es la captura en curso.
+/// "Guardar".
+///
+/// Las fotos de la cámara pasan por una cola: cada disparo se guarda al
+/// instante como pendiente (ver [PendingShot]) y se comprime después, una a
+/// la vez, para que el asesor pueda seguir disparando. Si la app se cierra
+/// con fotos en cola, [resumePending] las retoma.
 class InspectionProvider extends ChangeNotifier {
   InspectionProvider({
     required InspectionDao dao,
     required InspectionMediaService media,
+    DeviceStorage storage = const DeviceStorage(),
   }) : _dao = dao,
-       _media = media;
+       _media = media,
+       _storage = storage;
 
   final InspectionDao _dao;
   final InspectionMediaService _media;
+  final DeviceStorage _storage;
 
-  bool _isCapturing = false;
+  final _queue = <PendingShot>[];
+  final _queuedIds = <String>{};
+  PendingShot? _current;
+  Future<void>? _worker;
+  bool _paused = false;
   bool _disposed = false;
-
-  /// True mientras se toma o se procesa una foto: evita dos capturas a la vez.
-  bool get isCapturing => _isCapturing;
+  final _captureErrors = StreamController<String>.broadcast();
 
   /// Resuelve la carpeta de documentos para que [fileFor] sea síncrono.
   Future<void> ensureReady() => _media.init();
@@ -62,20 +67,50 @@ class InspectionProvider extends ChangeNotifier {
   Stream<List<InspectionPhoto>> watchPhotos(String reportId) =>
       _dao.watchPhotos(reportId);
 
-  /// Archivos de la carpeta del inventario que no tienen fila (p. ej. la app
-  /// se cerró mientras se comprimía una foto). Se muestran como dañados.
+  /// Archivos de la carpeta del inventario que no tienen fila ni están
+  /// pendientes de guardar. Se muestran como dañados.
   Future<List<String>> findOrphanFiles(String reportId) async {
-    if (_isCapturing) return const [];
+    if (isSaving(reportId)) return const [];
     final files = await _media.listReportFiles(reportId);
     if (files.isEmpty) return const [];
     final known = {
       for (final photo in await _dao.getPhotos(reportId)) photo.media.localPath,
     };
-    return files.where((path) => !known.contains(path)).toList();
+    // Una foto comprimida cuyo original sigue pendiente se rehace al
+    // retomarla: no está dañada.
+    final pending = {
+      for (final shot in await _media.listPending(reportId)) shot.mediaId,
+    };
+    return files
+        .where(
+          (path) =>
+              !known.contains(path) &&
+              !pending.contains(p.posix.basenameWithoutExtension(path)),
+        )
+        .toList();
   }
 
   Future<void> deleteOrphanFile(String relativePath) =>
       _media.deleteFile(relativePath);
+
+  // ---------------------------------------------------------------------------
+  // Espacio libre
+  // ---------------------------------------------------------------------------
+
+  /// Bytes libres del teléfono, o null si no se pudieron leer.
+  Future<int?> freeBytes() => _storage.freeBytes();
+
+  /// Hay espacio para empezar un inventario. Si no se puede leer, no bloquea.
+  Future<bool> hasSpaceToStart() async {
+    final free = await _storage.freeBytes();
+    return free == null || free >= InspectionConstants.minFreeBytesToStart;
+  }
+
+  /// Hay espacio para tomar una foto más. Si no se puede leer, no bloquea.
+  Future<bool> hasSpaceForPhoto() async {
+    final free = await _storage.freeBytes();
+    return free == null || free >= InspectionConstants.minFreeBytesPerPhoto;
+  }
 
   // ---------------------------------------------------------------------------
   // Inventario
@@ -111,18 +146,49 @@ class InspectionProvider extends ChangeNotifier {
   Future<void> saveGeneralNotes(String reportId, String text) =>
       _ignoreIfLocked(() => _dao.updateGeneralNotes(reportId, text));
 
-  /// Lanza [InspectionException] si falta el inmueble o alguna sección
-  /// obligatoria no tiene fotos.
-  Future<void> complete(String reportId) => _dao.completeReport(reportId);
+  /// Espera a que se guarden las fotos en cola y finaliza. Lanza
+  /// [InspectionException] si falta el inmueble o alguna sección obligatoria
+  /// no tiene fotos.
+  Future<void> complete(String reportId) async {
+    await waitUntilSaved(reportId);
+    await _dao.completeReport(reportId);
+  }
 
   /// Lanza [InspectionException] si ya se sincronizó.
-  Future<void> reopen(String reportId) => _dao.reopenReport(reportId);
+  Future<void> reopen(String reportId) async {
+    await _dao.reopenReport(reportId);
+    // Fotos que quedaron pendientes mientras estaba finalizado.
+    await resumePending(reportId);
+  }
 
-  /// Borra las filas y luego la carpeta de archivos. Si el borrado de archivos
-  /// falla, quedan huérfanos pero el inventario ya no aparece.
+  /// Saca de la cola sus fotos, borra las filas y luego la carpeta de
+  /// archivos. Si el borrado de archivos falla, quedan huérfanos pero el
+  /// inventario ya no aparece.
   Future<void> deleteReport(String reportId) async {
+    await _dropQueued((shot) => shot.reportId == reportId);
     await _dao.deleteReport(reportId);
     await _media.deleteReportFiles(reportId);
+  }
+
+  /// Cierre de sesión voluntario: borra los inventarios del asesor y sus
+  /// fotos, y las carpetas que ya no tienen inventario. Detiene la cola
+  /// mientras tanto para que no escriba en carpetas que se están borrando.
+  Future<void> deleteAdvisorData(int advisorId) async {
+    _paused = true;
+    try {
+      await _dropQueued((_) => true);
+      final ids = await _dao.deleteReportsOfAdvisor(advisorId);
+      for (final id in ids) {
+        await _media.deleteReportFiles(id);
+      }
+      final known = await _dao.allReportIds();
+      for (final id in await _media.listReportIds()) {
+        if (!known.contains(id)) await _media.deleteReportFiles(id);
+      }
+    } finally {
+      _paused = false;
+      _startWorker();
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -142,9 +208,14 @@ class InspectionProvider extends ChangeNotifier {
   Future<void> saveAreaNotes(String areaId, String text) =>
       _ignoreIfLocked(() => _dao.updateAreaNotes(areaId, text));
 
-  /// Borra la sección y sus fotos, y luego sus archivos. Lanza
-  /// [InspectionException] si la sección es obligatoria.
+  /// Saca de la cola sus fotos, borra la sección y sus fotos, y luego sus
+  /// archivos. Lanza [InspectionException] si la sección es obligatoria.
   Future<void> deleteArea(String areaId) async {
+    final area = await _dao.getArea(areaId);
+    if (area != null && area.isRequired) {
+      throw const InspectionException(InspectionError.requiredAreaLocked);
+    }
+    await _dropQueued((shot) => shot.areaId == areaId);
     final removed = await _dao.deleteArea(areaId);
     for (final media in removed) {
       await _media.deleteFile(media.localPath);
@@ -155,56 +226,90 @@ class InspectionProvider extends ChangeNotifier {
   // Fotos
   // ---------------------------------------------------------------------------
 
-  /// Toma una foto con la cámara, la comprime a su ruta definitiva, guarda su
-  /// fila en la sección [areaId] (la primera si es null) y borra la temporal.
-  /// El permiso de cámara lo pide la pantalla antes.
-  Future<CaptureOutcome> capturePhoto(String reportId, {String? areaId}) async {
-    if (_isCapturing) return CaptureOutcome.busy;
-    _setCapturing(true);
-    XFile? shot;
+  /// Fotos de la cola que faltan por guardar en el inventario.
+  int pendingCount(String reportId) =>
+      _queue.where((shot) => shot.reportId == reportId).length;
+
+  /// Fotos de la cola que faltan por guardar en la sección.
+  int pendingCountForArea(String areaId) =>
+      _queue.where((shot) => shot.areaId == areaId).length;
+
+  /// True mientras el inventario tiene fotos en cola.
+  bool isSaving(String reportId) => pendingCount(reportId) > 0;
+
+  /// Espera a que se guarden las fotos en cola del inventario.
+  Future<void> waitUntilSaved(String reportId) =>
+      _waitForQueue((shot) => shot.reportId == reportId);
+
+  /// Emite el id del inventario cada vez que una foto en cola no se pudo
+  /// guardar.
+  Stream<String> get captureErrors => _captureErrors.stream;
+
+  /// Fotos que aún caben en el inventario, contando las que están en cola.
+  Future<int> remainingPhotos(String reportId) async =>
+      InspectionConstants.maxPhotosPerReport -
+      await _dao.countPhotos(reportId) -
+      pendingCount(reportId);
+
+  /// Recibe la foto que la cámara dejó en [tempPath]: la guarda como
+  /// pendiente y la pone en cola. El permiso de cámara y el espacio libre los
+  /// revisa la pantalla antes de disparar.
+  Future<CaptureOutcome> addShot({
+    required String reportId,
+    required String areaId,
+    required String tempPath,
+    required DateTime capturedAt,
+  }) async {
     try {
-      if (await _dao.countPhotos(reportId) >=
-          InspectionConstants.maxPhotosPerReport) {
+      final report = await _dao.getReport(reportId);
+      if (report == null) {
+        await _media.discardTemp(tempPath);
+        return CaptureOutcome.failed;
+      }
+      if (report.status != InspectionStatus.draft) {
+        await _media.discardTemp(tempPath);
+        return CaptureOutcome.notDraft;
+      }
+      if (await remainingPhotos(reportId) <= 0) {
+        await _media.discardTemp(tempPath);
         return CaptureOutcome.limitReached;
       }
-      shot = await _media.takePicture();
-      if (shot == null) return CaptureOutcome.cancelled;
-      final capturedAt = DateTime.now();
-
-      final processed = await _media.process(shot, reportId);
-      try {
-        await _dao.insertPhoto(
-          NewInspectionPhoto(
-            id: processed.id,
-            reportId: reportId,
-            areaId: areaId,
-            localPath: processed.relativePath,
-            width: processed.width,
-            height: processed.height,
-            sizeBytes: processed.sizeBytes,
-            sha256: processed.sha256,
-            capturedAt: capturedAt.toUtc(),
-            tzOffsetMinutes: capturedAt.timeZoneOffset.inMinutes,
-          ),
-        );
-      } catch (_) {
-        // Sin fila no debe quedar archivo.
-        await _media.deleteFile(processed.relativePath);
-        rethrow;
-      }
-      return CaptureOutcome.captured;
-    } on InspectionException catch (e) {
-      return switch (e.error) {
-        InspectionError.photoLimit => CaptureOutcome.limitReached,
-        InspectionError.notDraft => CaptureOutcome.notDraft,
-        _ => CaptureOutcome.failed,
-      };
+      final shot = await _media.stash(
+        tempPath,
+        reportId: reportId,
+        areaId: areaId,
+        capturedAt: capturedAt,
+      );
+      _enqueue(shot);
+      return CaptureOutcome.queued;
     } catch (e) {
-      debugPrint('⚠️ Error tomando la foto del inventario: $e');
+      debugPrint('⚠️ Error guardando la foto del inventario: $e');
+      await _media.discardTemp(tempPath);
       return CaptureOutcome.failed;
-    } finally {
-      if (shot != null) await _media.discardTemp(shot);
-      _setCapturing(false);
+    }
+  }
+
+  /// Pone en cola las fotos pendientes del inventario que quedaron en disco
+  /// (la app se cerró antes de comprimirlas).
+  Future<void> resumePending(String reportId) async {
+    try {
+      for (final shot in await _media.listPending(reportId)) {
+        _enqueue(shot);
+      }
+    } catch (e) {
+      debugPrint('⚠️ No se pudieron retomar las fotos pendientes: $e');
+    }
+  }
+
+  /// [resumePending] para todos los inventarios con carpeta.
+  Future<void> resumeAllPending() async {
+    try {
+      final known = await _dao.allReportIds();
+      for (final id in await _media.listReportIds()) {
+        if (known.contains(id)) await resumePending(id);
+      }
+    } catch (e) {
+      debugPrint('⚠️ No se pudieron retomar las fotos pendientes: $e');
     }
   }
 
@@ -222,6 +327,125 @@ class InspectionProvider extends ChangeNotifier {
       _dao.movePhoto(mediaId, areaId);
 
   // ---------------------------------------------------------------------------
+  // Cola de fotos
+  // ---------------------------------------------------------------------------
+
+  void _enqueue(PendingShot shot) {
+    if (!_queuedIds.add(shot.mediaId)) return;
+    _queue.add(shot);
+    _notify();
+    _startWorker();
+  }
+
+  void _startWorker() {
+    if (_worker != null || _paused || _queue.isEmpty) return;
+    _worker = _drain().whenComplete(() {
+      _worker = null;
+      _startWorker();
+    });
+  }
+
+  Future<void> _drain() async {
+    while (_queue.isNotEmpty && !_paused) {
+      final shot = _queue.first;
+      _current = shot;
+      await _save(shot);
+      _current = null;
+      _queue.remove(shot);
+      _queuedIds.remove(shot.mediaId);
+      _notify();
+    }
+  }
+
+  /// Comprime y guarda una foto pendiente. Nunca lanza.
+  Future<void> _save(PendingShot shot) async {
+    try {
+      // Ya se guardó antes de que la app se cerrara: solo falta limpiar.
+      if (await _dao.mediaExists(shot.mediaId)) {
+        await _media.discardPending(shot);
+        return;
+      }
+      final processed = await _media.process(
+        shot.path,
+        reportId: shot.reportId,
+        mediaId: shot.mediaId,
+      );
+      try {
+        await _dao.insertPhoto(
+          NewInspectionPhoto(
+            id: shot.mediaId,
+            reportId: shot.reportId,
+            areaId: shot.areaId,
+            localPath: processed.relativePath,
+            width: processed.width,
+            height: processed.height,
+            sizeBytes: processed.sizeBytes,
+            sha256: processed.sha256,
+            capturedAt: shot.capturedAt,
+            tzOffsetMinutes: shot.tzOffsetMinutes,
+          ),
+        );
+      } catch (_) {
+        // Sin fila no debe quedar archivo.
+        await _media.deleteFile(processed.relativePath);
+        rethrow;
+      }
+      await _media.discardPending(shot);
+    } on InspectionException catch (e) {
+      switch (e.error) {
+        // Finalizado mientras estaba en cola: se conserva y se retoma al
+        // reabrirlo.
+        case InspectionError.notDraft:
+          debugPrint('ℹ️ Foto pendiente conservada: el inventario se finalizó');
+        // La sección o el inventario se borraron: la foto ya no va.
+        case InspectionError.notFound:
+          await _media.discardPending(shot);
+        default:
+          debugPrint('⚠️ Foto del inventario descartada: ${e.error.name}');
+          await _media.discardPending(shot);
+          _reportError(shot.reportId);
+      }
+    } catch (e) {
+      debugPrint('⚠️ Error comprimiendo la foto del inventario: $e');
+      await _media.discardPending(shot);
+      _reportError(shot.reportId);
+    }
+  }
+
+  /// Saca de la cola las fotos que cumplen [test], borra sus archivos
+  /// pendientes y espera a que termine la que se está guardando si es una de
+  /// ellas.
+  Future<void> _dropQueued(bool Function(PendingShot) test) async {
+    final dropped = [
+      for (final shot in _queue)
+        if (test(shot) && !identical(shot, _current)) shot,
+    ];
+    for (final shot in dropped) {
+      _queue.remove(shot);
+      _queuedIds.remove(shot.mediaId);
+      await _media.discardPending(shot);
+    }
+    if (dropped.isNotEmpty) _notify();
+    await _waitForQueue(test);
+  }
+
+  /// Espera a que no quede en cola ninguna foto que cumpla [test].
+  Future<void> _waitForQueue(bool Function(PendingShot) test) async {
+    while (_queue.any(test)) {
+      final worker = _worker;
+      if (worker == null) {
+        // La cola está detenida: no hay quién guarde esas fotos ahora.
+        return;
+      }
+      await worker;
+    }
+  }
+
+  void _reportError(String reportId) {
+    if (!_captureErrors.isClosed) _captureErrors.add(reportId);
+  }
+
+  // ---------------------------------------------------------------------------
   // Auxiliares
   // ---------------------------------------------------------------------------
 
@@ -235,14 +459,14 @@ class InspectionProvider extends ChangeNotifier {
     }
   }
 
-  void _setCapturing(bool value) {
-    _isCapturing = value;
+  void _notify() {
     if (!_disposed) notifyListeners();
   }
 
   @override
   void dispose() {
     _disposed = true;
+    _captureErrors.close();
     super.dispose();
   }
 
@@ -274,4 +498,8 @@ class InspectionProvider extends ChangeNotifier {
     InspectionError.requiredAreaLocked =>
       'Las secciones obligatorias no se pueden eliminar.',
   };
+
+  /// Mensaje cuando el teléfono no tiene espacio para seguir.
+  static const String noSpaceMessage =
+      'Libera espacio en el teléfono para seguir tomando fotos.';
 }
