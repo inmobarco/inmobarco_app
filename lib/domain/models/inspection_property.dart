@@ -8,15 +8,15 @@ class InspectionPropertySelection {
     this.reference,
   });
 
-  /// Inmueble de Wasi. La etiqueta guarda título y dirección tal como estaban,
-  /// por si después cambian en Wasi.
+  /// Inmueble de Wasi. La etiqueta guarda la dirección tal como estaba, por si
+  /// después cambia en Wasi; sin dirección, el título. La referencia va aparte.
   factory InspectionPropertySelection.fromApartment(Apartment apartment) {
+    final address = apartment.direccion.trim();
     final title = apartment.titulo.trim().isNotEmpty
         ? apartment.titulo.trim()
         : 'Inmueble ${apartment.reference}'.trim();
-    final address = apartment.direccion.trim();
     return InspectionPropertySelection(
-      label: address.isEmpty ? title : '$title · $address',
+      label: address.isNotEmpty ? address : title,
       wasiId: apartment.id.isEmpty ? null : apartment.id,
       reference: apartment.reference.isEmpty ? null : apartment.reference,
     );

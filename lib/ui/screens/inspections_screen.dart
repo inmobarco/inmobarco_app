@@ -170,6 +170,9 @@ class _ReportCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final report = summary.report;
     final completed = report.status == InspectionStatus.completed;
+    final reference = (report.propertyReference?.trim().isEmpty ?? true)
+        ? null
+        : report.propertyReference!.trim();
     final details = [
       if (report.unitLabel != null && report.unitLabel!.isNotEmpty)
         report.unitLabel!,
@@ -195,14 +198,24 @@ class _ReportCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (reference != null)
+                      Text(
+                        'Ref. $reference',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textColor,
+                        ),
+                      ),
                     Text(
                       report.propertyLabel,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textColor,
-                      ),
+                      style: reference != null
+                          ? const TextStyle(color: AppColors.textColor)
+                          : const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textColor,
+                            ),
                     ),
                     const SizedBox(height: 4),
                     Text(
