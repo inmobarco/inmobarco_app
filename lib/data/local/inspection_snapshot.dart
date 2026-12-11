@@ -354,6 +354,9 @@ class InspectionValidation {
       progress.values.fold(0, (sum, p) => sum + p.itemsReviewed);
   int get itemsTotal => progress.values.fold(0, (sum, p) => sum + p.itemsTotal);
 
+  /// Secciones sin nada pendiente.
+  int get areasComplete => progress.values.where((p) => p.isComplete).length;
+
   List<InspectionIssue> issuesOf(String areaId) => [
     for (final issue in issues)
       if (issue.areaId == areaId) issue,
@@ -381,7 +384,7 @@ class InspectionValidation {
       });
     }
     for (final area in snapshot.areas) {
-      final parts = _areaParts(issuesOf(area.id));
+      final parts = missingIn(area.id);
       if (parts.isNotEmpty) {
         lines.add('${area.displayName}: ${parts.join(', ')}.');
       }
@@ -389,7 +392,9 @@ class InspectionValidation {
     return lines;
   }
 
-  List<String> _areaParts(List<InspectionIssue> areaIssues) {
+  /// Lo que falta en la sección, en frases cortas ("1 daño sin foto").
+  List<String> missingIn(String areaId) {
+    final areaIssues = issuesOf(areaId);
     int count(InspectionIssueKind kind) =>
         areaIssues.where((i) => i.kind == kind).length;
     String plural(int n, String one, String many) => n == 1 ? one : many;

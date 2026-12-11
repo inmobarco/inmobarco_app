@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/constants/inspection_checklist.dart';
 import '../../core/constants/inspection_constants.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/colombia_time.dart';
@@ -13,13 +13,15 @@ import '../../data/local/app_database.dart';
 import '../../data/local/daos/inspection_dao.dart';
 import '../providers/inspection_provider.dart';
 import '../widgets/inspection_area_icon.dart';
+import '../widgets/inspection_photo_tiles.dart';
 import '../widgets/inspection_property_picker.dart';
-import 'inspection_camera_screen.dart';
-import 'inspection_photo_screen.dart';
+import '../widgets/inspection_report_type_picker.dart';
+import 'inspection_area_screen.dart';
 import 'inspections_screen.dart';
 
-/// Editor de un inventario: inmueble, unidad, notas generales y las fotos
-/// organizadas por secciones (Cocina, Baño, Sala y las que se agreguen).
+/// Editor de un inventario: encabezado (inmueble, tipo de diligencia,
+/// contrato, unidad, notas), avance general y la lista de secciones. Cada
+/// sección se abre en [InspectionAreaScreen].
 ///
 /// Todo se guarda solo: los campos de texto con una pausa corta y, en todo
 /// caso, al salir de la pantalla o al mandar la app al fondo.
@@ -40,48 +42,29 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
   late final InspectionProvider _provider;
   final _unitController = TextEditingController();
   final _notesController = TextEditingController();
+  final _contractController = TextEditingController();
 
-  /// Notas de cada sección, por id. Se crean al ver la sección por primera
-  /// vez, para no pisar lo que el asesor está escribiendo con cada cambio.
-  final _areaNotes = <String, TextEditingController>{};
-  final _areaTimers = <String, Timer>{};
-
-  StreamSubscription<InspectionReport?>? _reportSub;
-  StreamSubscription<List<InspectionArea>>? _areasSub;
-  StreamSubscription<List<InspectionPhoto>>? _photosSub;
+  StreamSubscription<InspectionSnapshot?>? _snapshotSub;
   StreamSubscription<String>? _captureErrorsSub;
-  InspectionReport? _report;
-  List<InspectionArea> _areas = const [];
-  List<InspectionPhoto> _photos = const [];
+  InspectionSnapshot? _snapshot;
+  InspectionValidation? _validation;
   List<String> _orphans = const [];
-  bool _reportLoaded = false;
-  bool _areasLoaded = false;
-  bool _photosLoaded = false;
+  bool _loaded = false;
   bool _fieldsInitialized = false;
   bool _busy = false;
 
-  /// Secciones plegadas. Por defecto todas se muestran abiertas.
-  final _collapsed = <String>{};
-
   Timer? _unitTimer;
   Timer? _notesTimer;
+  Timer? _contractTimer;
 
-  bool get _isDraft => _report?.status == InspectionStatus.draft;
+  bool get _isDraft => _snapshot?.isDraft ?? false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _provider = context.read<InspectionProvider>();
-    _reportSub = _provider.watchReport(widget.reportId).listen(_onReport);
-    _areasSub = _provider.watchAreas(widget.reportId).listen(_onAreas);
-    _photosSub = _provider.watchPhotos(widget.reportId).listen((photos) {
-      if (!mounted) return;
-      setState(() {
-        _photos = photos;
-        _photosLoaded = true;
-      });
-    });
+    _snapshotSub = _provider.watchSnapshot(widget.reportId).listen(_onSnapshot);
     // La cámara tiene su propio aviso: aquí solo si el editor está a la vista.
     _captureErrorsSub = _provider.captureErrors.listen((reportId) {
       if (reportId == widget.reportId &&
@@ -101,47 +84,18 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
     });
   }
 
-  void _onReport(InspectionReport? report) {
+  void _onSnapshot(InspectionSnapshot? snapshot) {
     if (!mounted) return;
     setState(() {
-      _report = report;
-      _reportLoaded = true;
+      _snapshot = snapshot;
+      _validation = snapshot?.validate();
+      _loaded = true;
+      final report = snapshot?.report;
       if (report != null && !_fieldsInitialized) {
         _unitController.text = report.unitLabel ?? '';
         _notesController.text = report.generalNotes;
+        _contractController.text = report.contractNumber ?? '';
         _fieldsInitialized = true;
-      }
-    });
-  }
-
-  void _onAreas(List<InspectionArea> areas) {
-    if (!mounted) return;
-    final ids = {for (final a in areas) a.id};
-    final gone = [
-      for (final id in _areaNotes.keys)
-        if (!ids.contains(id)) id,
-    ];
-    setState(() {
-      _areas = areas;
-      _areasLoaded = true;
-      for (final area in areas) {
-        _areaNotes.putIfAbsent(
-          area.id,
-          () => TextEditingController(text: area.notes),
-        );
-      }
-    });
-    // Las secciones borradas dejan de dibujarse en este frame: sus
-    // controladores se liberan después.
-    if (gone.isEmpty) return;
-    for (final id in gone) {
-      _areaTimers.remove(id)?.cancel();
-      _collapsed.remove(id);
-    }
-    final controllers = [for (final id in gone) _areaNotes.remove(id)!];
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      for (final c in controllers) {
-        c.dispose();
       }
     });
   }
@@ -163,15 +117,11 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _flushPendingSaves();
-    _reportSub?.cancel();
-    _areasSub?.cancel();
-    _photosSub?.cancel();
+    _snapshotSub?.cancel();
     _captureErrorsSub?.cancel();
     _unitController.dispose();
     _notesController.dispose();
-    for (final c in _areaNotes.values) {
-      c.dispose();
-    }
+    _contractController.dispose();
     super.dispose();
   }
 
@@ -189,9 +139,9 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
     _notesTimer = Timer(_autosaveDelay, _saveNotes);
   }
 
-  void _onAreaNotesChanged(String areaId) {
-    _areaTimers[areaId]?.cancel();
-    _areaTimers[areaId] = Timer(_autosaveDelay, () => _saveAreaNotes(areaId));
+  void _onContractChanged(String _) {
+    _contractTimer?.cancel();
+    _contractTimer = Timer(_autosaveDelay, _saveContract);
   }
 
   Future<void> _saveUnit() {
@@ -206,11 +156,13 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
     return _provider.saveGeneralNotes(widget.reportId, _notesController.text);
   }
 
-  Future<void> _saveAreaNotes(String areaId) {
-    _areaTimers.remove(areaId)?.cancel();
-    final controller = _areaNotes[areaId];
-    if (controller == null) return Future.value();
-    return _provider.saveAreaNotes(areaId, controller.text);
+  Future<void> _saveContract() {
+    _contractTimer?.cancel();
+    _contractTimer = null;
+    return _provider.saveContractNumber(
+      widget.reportId,
+      _contractController.text,
+    );
   }
 
   /// Guarda ya lo que esté esperando la pausa. Todos los textos se leen de
@@ -219,17 +171,14 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
   Future<void> _flushPendingSaves() => Future.wait([
     if (_unitTimer != null) _saveUnit(),
     if (_notesTimer != null) _saveNotes(),
-    for (final areaId in _areaTimers.keys.toList()) _saveAreaNotes(areaId),
+    if (_contractTimer != null) _saveContract(),
   ]);
 
   void _cancelPendingSaves() {
     _unitTimer?.cancel();
     _notesTimer?.cancel();
-    _unitTimer = _notesTimer = null;
-    for (final t in _areaTimers.values) {
-      t.cancel();
-    }
-    _areaTimers.clear();
+    _contractTimer?.cancel();
+    _unitTimer = _notesTimer = _contractTimer = null;
   }
 
   // ---------------------------------------------------------------------------
@@ -242,68 +191,32 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
     await _run(() => _provider.setProperty(widget.reportId, property));
   }
 
-  /// Abre la cámara de la app para tomar fotos seguidas de [area].
-  Future<void> _openCamera(InspectionArea area) async {
-    if (!_isDraft || _busy) return;
-    if (!await _ensureCameraPermission()) return;
-    if (!await _provider.hasSpaceForPhoto()) {
-      _showMessage(InspectionProvider.noSpaceMessage);
-      return;
-    }
-    if (await _provider.remainingPhotos(widget.reportId) <= 0) {
-      _showMessage(InspectionProvider.messageFor(InspectionError.photoLimit));
-      return;
-    }
+  Future<void> _changeReportType() async {
+    final type = await pickInspectionReportType(context);
+    if (type == null || !mounted) return;
+    await _run(() => _provider.setReportType(widget.reportId, type));
+  }
+
+  Future<void> _openArea(String areaId) async {
+    await _flushPendingSaves();
     if (!mounted) return;
-    // Que las fotos nuevas se vean aunque la sección estuviera plegada.
-    if (_collapsed.remove(area.id)) setState(() {});
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => InspectionCameraScreen(
-          reportId: widget.reportId,
-          areaId: area.id,
-          areaName: area.displayName,
-        ),
+        builder: (_) =>
+            InspectionAreaScreen(reportId: widget.reportId, areaId: areaId),
       ),
     );
-  }
-
-  Future<bool> _ensureCameraPermission() async {
-    final status = await Permission.camera.request();
-    if (status.isGranted) return true;
-    if (!mounted) return false;
-    if (!status.isPermanentlyDenied && !status.isRestricted) {
-      _showMessage('Debes permitir el uso de la cámara para tomar fotos.');
-      return false;
-    }
-    final openSettings = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Permiso de cámara'),
-        content: const Text(
-          'El permiso de cámara fue denegado. Habilítalo desde la '
-          'configuración del teléfono para tomar las fotos del inventario.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Abrir configuración'),
-          ),
-        ],
-      ),
-    );
-    if (openSettings == true) await openAppSettings();
-    return false;
   }
 
   Future<void> _addArea() async {
+    final areas = _snapshot?.areas ?? const <InspectionArea>[];
+    if (areas.length >= InspectionLimits.maxAreasPerReport) {
+      _showMessage(InspectionProvider.messageFor(InspectionError.areaLimit));
+      return;
+    }
     final counts = <String, int>{};
-    for (final area in _areas) {
+    for (final area in areas) {
       counts[area.areaType] = (counts[area.areaType] ?? 0) + 1;
     }
     final type = await showModalBottomSheet<InspectionAreaType>(
@@ -357,9 +270,11 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
       builder: (context) => AlertDialog(
         title: Text('Eliminar ${area.displayName}'),
         content: Text(switch (photoCount) {
-          0 => 'La sección no tiene fotos.',
-          1 => 'Se borrará 1 foto de esta sección del teléfono.',
-          _ => 'Se borrarán $photoCount fotos de esta sección del teléfono.',
+          0 => 'Se borrará la sección con su checklist. No tiene fotos.',
+          1 => 'Se borrará la sección con su checklist y 1 foto del teléfono.',
+          _ =>
+            'Se borrará la sección con su checklist y $photoCount fotos del '
+                'teléfono.',
         }),
         actions: [
           TextButton(
@@ -375,13 +290,23 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
       ),
     );
     if (confirmed != true || !mounted) return;
-    _areaTimers.remove(area.id)?.cancel();
     await _run(() => _provider.deleteArea(area.id));
   }
 
+  /// Si falta algo, lo lista y ofrece ir a la primera sección incompleta.
+  /// Si no, pide confirmación y finaliza.
   Future<void> _complete() async {
     await _flushPendingSaves();
+    await _provider.waitUntilSaved(widget.reportId);
     if (!mounted) return;
+    final validation = (await _provider.getSnapshot(
+      widget.reportId,
+    ))?.validate();
+    if (validation == null || !mounted) return;
+    if (!validation.isComplete) {
+      await _showMissing(validation);
+      return;
+    }
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -403,9 +328,97 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
       ),
     );
     if (confirmed != true) return;
-    if (await _run(() => _provider.complete(widget.reportId))) {
+    try {
+      setState(() => _busy = true);
+      await _provider.complete(widget.reportId);
       _showMessage('Inventario finalizado');
+    } on InspectionException catch (e) {
+      // Algo cambió entre la revisión y el guardado.
+      if (e.validation != null) {
+        await _showMissing(e.validation!);
+      } else {
+        _showMessage(InspectionProvider.describe(e));
+      }
+    } catch (e) {
+      debugPrint('⚠️ Error finalizando el inventario: $e');
+      _showMessage('No se pudo completar la acción.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _showMissing(InspectionValidation validation) async {
+    final firstId = validation.firstIncompleteAreaId;
+    InspectionArea? first;
+    for (final area in validation.snapshot.areas) {
+      if (area.id == firstId) first = area;
+    }
+    final go = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.75,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Text(
+                  'Falta para finalizar',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                ),
+              ),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  children: [
+                    for (final line in validation.summary())
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Padding(
+                              padding: EdgeInsets.only(top: 2),
+                              child: Icon(
+                                Icons.error_outline,
+                                size: 18,
+                                color: AppColors.warning,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text(line)),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: first == null
+                    ? FilledButton(
+                        onPressed: () => Navigator.pop(context, false),
+                        child: const Text('Entendido'),
+                      )
+                    : FilledButton.icon(
+                        onPressed: () => Navigator.pop(context, true),
+                        icon: const Icon(Icons.arrow_forward),
+                        label: Text('Ir a ${first.displayName}'),
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (go == true && first != null && mounted) await _openArea(first.id);
   }
 
   Future<void> _reopen() async {
@@ -417,27 +430,15 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
   Future<void> _delete() async {
     final confirmed = await confirmDeleteInspection(
       context,
-      photoCount: _photos.length,
+      photoCount: _snapshot?.photos.length ?? 0,
     );
     if (!confirmed || !mounted) return;
     _cancelPendingSaves();
-    await _reportSub?.cancel();
-    await _areasSub?.cancel();
-    await _photosSub?.cancel();
+    await _snapshotSub?.cancel();
     if (await _run(() => _provider.deleteReport(widget.reportId)) && mounted) {
       Navigator.pop(context);
     }
   }
-
-  void _openPhoto(InspectionPhoto photo) => Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (_) => InspectionPhotoScreen(
-        reportId: widget.reportId,
-        mediaId: photo.media.id,
-      ),
-    ),
-  );
 
   Future<void> _openOrphan(String relativePath) async {
     final delete = await showDialog<bool>(
@@ -498,12 +499,12 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
 
   @override
   Widget build(BuildContext context) {
-    final report = _report;
+    final snapshot = _snapshot;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Inventario'),
         actions: [
-          if (report != null)
+          if (snapshot != null)
             IconButton(
               tooltip: 'Eliminar inventario',
               icon: const Icon(Icons.delete_outline),
@@ -511,80 +512,87 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
             ),
         ],
       ),
-      body: !_reportLoaded || !_areasLoaded || !_photosLoaded
+      body: !_loaded
           ? const Center(child: CircularProgressIndicator())
-          : report == null
+          : snapshot == null
           ? const Center(child: Text('El inventario ya no existe.'))
-          : _buildContent(report),
-      bottomNavigationBar: report == null ? null : _buildBottomBar(report),
+          : _buildContent(snapshot),
+      bottomNavigationBar: snapshot == null
+          ? null
+          : _buildBottomBar(snapshot.report),
     );
   }
 
-  Widget _buildContent(InspectionReport report) {
+  Widget _buildContent(InspectionSnapshot snapshot) {
+    final report = snapshot.report;
     final readOnly = !_isDraft || _busy;
-    final byArea = <String, List<InspectionPhoto>>{};
-    for (final photo in _photos) {
-      byArea.putIfAbsent(photo.area.id, () => []).add(photo);
-    }
-    return CustomScrollView(
-      slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          sliver: SliverList.list(
-            children: [
-              if (!_isDraft) ...[
-                _buildCompletedBanner(report),
-                const SizedBox(height: 16),
-              ],
-              _buildPropertyCard(report, readOnly),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _unitController,
-                readOnly: readOnly,
-                maxLength: 80,
-                textCapitalization: TextCapitalization.sentences,
-                onChanged: _onUnitChanged,
-                decoration: const InputDecoration(
-                  labelText: 'Unidad (opcional)',
-                  hintText: 'Ej. Apto 302, Torre 2',
-                  prefixIcon: Icon(Icons.door_front_door_outlined),
-                  counterText: '',
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _notesController,
-                readOnly: readOnly,
-                minLines: 3,
-                maxLines: 8,
-                textCapitalization: TextCapitalization.sentences,
-                onChanged: _onNotesChanged,
-                decoration: const InputDecoration(
-                  labelText: 'Notas generales',
-                  alignLabelWithHint: true,
-                ),
-              ),
-              const SizedBox(height: 20),
-              _buildSectionsHeader(),
-              const SizedBox(height: 8),
-            ],
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      children: [
+        if (!_isDraft) ...[
+          _buildCompletedBanner(report),
+          const SizedBox(height: 16),
+        ],
+        _buildPropertyCard(report, readOnly),
+        const SizedBox(height: 12),
+        _buildReportTypeCard(report, readOnly),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _contractController,
+          readOnly: readOnly,
+          maxLength: InspectionLimits.contractNumberMax,
+          textCapitalization: TextCapitalization.characters,
+          onChanged: _onContractChanged,
+          decoration: const InputDecoration(
+            labelText: 'Número de contrato (opcional)',
+            prefixIcon: Icon(Icons.description_outlined),
+            counterText: '',
           ),
         ),
-        for (final area in _areas)
-          ..._buildAreaSlivers(area, byArea[area.id] ?? const [], readOnly),
-        if (_orphans.isNotEmpty) ..._buildOrphanSlivers(),
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-          sliver: SliverToBoxAdapter(
-            child: _isDraft
-                ? OutlinedButton.icon(
-                    onPressed: readOnly ? null : _addArea,
-                    icon: const Icon(Icons.add),
-                    label: const Text('Agregar sección'),
-                  )
-                : const SizedBox.shrink(),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _unitController,
+          readOnly: readOnly,
+          maxLength: InspectionLimits.unitLabelMax,
+          textCapitalization: TextCapitalization.sentences,
+          onChanged: _onUnitChanged,
+          decoration: const InputDecoration(
+            labelText: 'Unidad (opcional)',
+            hintText: 'Ej. Apto 302, Torre 2',
+            prefixIcon: Icon(Icons.door_front_door_outlined),
+            counterText: '',
           ),
         ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _notesController,
+          readOnly: readOnly,
+          minLines: 3,
+          maxLines: 8,
+          maxLength: InspectionLimits.generalNotesMax,
+          textCapitalization: TextCapitalization.sentences,
+          onChanged: _onNotesChanged,
+          decoration: const InputDecoration(
+            labelText: 'Notas generales',
+            alignLabelWithHint: true,
+            counterText: '',
+          ),
+        ),
+        const SizedBox(height: 20),
+        _buildProgress(snapshot),
+        const SizedBox(height: 12),
+        for (final area in snapshot.areas)
+          _buildAreaCard(snapshot, area, readOnly),
+        if (_orphans.isNotEmpty) ..._buildOrphans(),
+        if (_isDraft)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: OutlinedButton.icon(
+              onPressed: readOnly ? null : _addArea,
+              icon: const Icon(Icons.add),
+              label: const Text('Agregar sección'),
+            ),
+          ),
       ],
     );
   }
@@ -616,8 +624,13 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
     );
   }
 
-  Widget _buildPropertyCard(InspectionReport report, bool readOnly) {
-    final reference = report.propertyReference;
+  Widget _buildHeaderCard({
+    required IconData icon,
+    required String caption,
+    required String title,
+    Widget? subtitle,
+    VoidCallback? onChange,
+  }) {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
       decoration: BoxDecoration(
@@ -627,285 +640,252 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
       ),
       child: Row(
         children: [
-          const Icon(Icons.home_work_outlined, color: AppColors.primaryColor),
+          Icon(icon, color: AppColors.primaryColor),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Inmueble',
-                  style: TextStyle(fontSize: 12, color: AppColors.textColor2),
+                Text(
+                  caption,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textColor2,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  report.propertyLabel.isEmpty
-                      ? 'Sin elegir'
-                      : report.propertyLabel,
+                  title,
                   style: const TextStyle(
                     fontWeight: FontWeight.w600,
                     color: AppColors.textColor,
                   ),
                 ),
-                if (reference != null && reference.isNotEmpty)
-                  Text(
-                    'Código $reference',
-                    style: const TextStyle(fontSize: 12, color: AppColors.info),
-                  )
-                else if (report.propertyIdWasi == null)
-                  const Text(
-                    'Escrito a mano',
-                    style: TextStyle(fontSize: 12, color: AppColors.textColor2),
-                  ),
+                ?subtitle,
               ],
             ),
           ),
-          if (!readOnly)
-            TextButton(
-              onPressed: _changeProperty,
-              child: const Text('Cambiar'),
-            ),
+          if (onChange != null)
+            TextButton(onPressed: onChange, child: const Text('Cambiar')),
         ],
       ),
     );
   }
 
-  Widget _buildSectionsHeader() {
-    const max = InspectionConstants.maxPhotosPerReport;
-    final full = _photos.length >= max;
+  Widget _buildPropertyCard(InspectionReport report, bool readOnly) {
+    final reference = report.propertyReference;
+    return _buildHeaderCard(
+      icon: Icons.home_work_outlined,
+      caption: 'Inmueble',
+      title: report.propertyLabel.isEmpty ? 'Sin elegir' : report.propertyLabel,
+      subtitle: reference != null && reference.isNotEmpty
+          ? Text(
+              'Código $reference',
+              style: const TextStyle(fontSize: 12, color: AppColors.info),
+            )
+          : report.propertyIdWasi == null
+          ? const Text(
+              'Escrito a mano',
+              style: TextStyle(fontSize: 12, color: AppColors.textColor2),
+            )
+          : null,
+      onChange: readOnly ? null : _changeProperty,
+    );
+  }
+
+  Widget _buildReportTypeCard(InspectionReport report, bool readOnly) {
+    final type = InspectionReportType.fromValue(report.reportType);
+    return _buildHeaderCard(
+      icon: type == null ? Icons.help_outline : inspectionReportTypeIcon(type),
+      caption: 'Tipo de diligencia',
+      title: type?.label ?? 'Sin elegir',
+      onChange: readOnly ? null : _changeReportType,
+    );
+  }
+
+  Widget _buildProgress(InspectionSnapshot snapshot) {
+    final validation = _validation!;
+    final reviewed = validation.itemsReviewed;
+    final total = validation.itemsTotal;
+    final complete = validation.areasComplete;
+    final areas = snapshot.areas.length;
     var sizeBytes = 0;
-    for (final photo in _photos) {
+    for (final photo in snapshot.photos) {
       sizeBytes += photo.media.sizeBytes;
     }
-    return Row(
+    const max = InspectionConstants.maxPhotosPerReport;
+    final full = snapshot.photos.length >= max;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'Secciones',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textColor,
+        Row(
+          children: [
+            const Text(
+              'Secciones',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textColor,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                '${snapshot.photos.length} / $max fotos · '
+                '${formatBytes(sizeBytes)}',
+                textAlign: TextAlign.end,
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: full ? AppColors.warning : AppColors.textColor2,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: total == 0 ? 0 : reviewed / total,
+            minHeight: 6,
+            backgroundColor: AppColors.borderLight,
+            color: validation.isComplete
+                ? AppColors.success
+                : AppColors.primaryColor,
           ),
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            '${_photos.length} / $max fotos · ${formatBytes(sizeBytes)}',
-            textAlign: TextAlign.end,
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              color: full ? AppColors.warning : AppColors.textColor2,
-            ),
-          ),
+        const SizedBox(height: 4),
+        Text(
+          '$reviewed de $total elementos revisados · '
+          '$complete de $areas secciones completas',
+          style: const TextStyle(fontSize: 12, color: AppColors.textColor2),
         ),
       ],
     );
   }
 
-  /// Encabezado plegable, notas y cuadrícula de una sección.
-  List<Widget> _buildAreaSlivers(
+  Widget _buildAreaCard(
+    InspectionSnapshot snapshot,
     InspectionArea area,
-    List<InspectionPhoto> photos,
     bool readOnly,
   ) {
-    final expanded = !_collapsed.contains(area.id);
-    final notes = _areaNotes[area.id]!;
-    return [
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-        sliver: SliverToBoxAdapter(
-          child: _buildAreaHeader(area, photos.length, readOnly, expanded),
-        ),
-      ),
-      if (expanded) ...[
-        if (_isDraft || notes.text.isNotEmpty)
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            sliver: SliverToBoxAdapter(
-              child: TextField(
-                controller: notes,
-                readOnly: readOnly,
-                minLines: 1,
-                maxLines: 5,
-                textCapitalization: TextCapitalization.sentences,
-                onChanged: (_) => _onAreaNotesChanged(area.id),
-                decoration: InputDecoration(
-                  labelText: 'Notas de ${area.displayName}',
-                  isDense: true,
-                ),
-              ),
-            ),
+    final validation = _validation!;
+    final progress = validation.progress[area.id]!;
+    final photoCount = snapshot.photosOf(area.id).length;
+    final pending = context.select<InspectionProvider, int>(
+      (p) => p.pendingCountForArea(area.id),
+    );
+    final complete = progress.isComplete;
+    const small = TextStyle(fontSize: 12, color: AppColors.textColor2);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: AppColors.backgroundLevel1,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(
+            color: complete || !_isDraft
+                ? AppColors.borderLight
+                : AppColors.warning.withValues(alpha: 0.6),
           ),
-        if (photos.isEmpty)
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            sliver: SliverToBoxAdapter(
-              child: Text(
-                _isDraft
-                    ? 'Sin fotos. Toca la cámara de la sección para tomar una.'
-                    : 'Sin fotos.',
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: AppColors.textColor2,
-                ),
-              ),
-            ),
-          )
-        else if (_provider.isReady)
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-            sliver: SliverGrid.builder(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3,
-                mainAxisSpacing: 6,
-                crossAxisSpacing: 6,
-              ),
-              itemCount: photos.length,
-              itemBuilder: (context, index) {
-                final photo = photos[index];
-                return _PhotoTile(
-                  photo: photo,
-                  provider: _provider,
-                  onTap: () => _openPhoto(photo),
-                );
-              },
-            ),
-          ),
-      ],
-      const SliverToBoxAdapter(child: SizedBox(height: 12)),
-    ];
-  }
-
-  Widget _buildAreaHeader(
-    InspectionArea area,
-    int photoCount,
-    bool readOnly,
-    bool expanded,
-  ) {
-    final missing = area.isRequired && photoCount == 0;
-    final provider = context.watch<InspectionProvider>();
-    final pending = provider.pendingCountForArea(area.id);
-    final full =
-        _photos.length + provider.pendingCount(widget.reportId) >=
-        InspectionConstants.maxPhotosPerReport;
-    return Material(
-      color: AppColors.backgroundLevel1,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: missing && _isDraft
-              ? AppColors.warning.withValues(alpha: 0.6)
-              : AppColors.borderLight,
         ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => setState(() {
-          if (!_collapsed.remove(area.id)) _collapsed.add(area.id);
-        }),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 6, 4, 6),
-          child: Row(
-            children: [
-              AnimatedRotation(
-                turns: expanded ? 0 : -0.25,
-                duration: const Duration(milliseconds: 150),
-                child: const Icon(
-                  Icons.expand_more,
-                  color: AppColors.textColor2,
-                ),
-              ),
-              const SizedBox(width: 4),
-              Icon(
-                inspectionAreaIcon(area.areaType),
-                size: 20,
-                color: AppColors.primaryColor,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      area.displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textColor,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    // Wrap: con letra grande el aviso baja de línea en vez
-                    // de desbordarse.
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 2,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          photoCount == 1 ? '1 foto' : '$photoCount fotos',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textColor2,
-                          ),
-                        ),
-                        if (pending > 0)
-                          Text(
-                            'Guardando $pending…',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.info,
-                            ),
-                          )
-                        else if (missing)
-                          const _MissingPhotoChip()
-                        else if (area.isRequired)
-                          const Text(
-                            'Obligatoria',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textColor2,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              if (_isDraft) ...[
-                IconButton(
-                  tooltip: full
-                      ? 'Límite de fotos alcanzado'
-                      : 'Tomar fotos en ${area.displayName}',
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _openArea(area.id),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+            child: Row(
+              children: [
+                Icon(
+                  inspectionAreaIcon(area.areaType),
+                  size: 22,
                   color: AppColors.primaryColor,
-                  icon: const Icon(Icons.photo_camera_outlined),
-                  onPressed: readOnly || full ? null : () => _openCamera(area),
                 ),
-                PopupMenuButton<_AreaAction>(
-                  tooltip: 'Opciones de la sección',
-                  enabled: !readOnly,
-                  onSelected: (action) => switch (action) {
-                    _AreaAction.rename => _renameArea(area),
-                    _AreaAction.delete => _deleteArea(area, photoCount),
-                  },
-                  itemBuilder: (_) => [
-                    const PopupMenuItem(
-                      value: _AreaAction.rename,
-                      child: Text('Cambiar nombre'),
-                    ),
-                    if (!area.isRequired)
-                      const PopupMenuItem(
-                        value: _AreaAction.delete,
-                        child: Text(
-                          'Eliminar sección',
-                          style: TextStyle(color: AppColors.error),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        area.displayName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textColor,
                         ),
                       ),
-                  ],
+                      const SizedBox(height: 2),
+                      // Wrap: con letra grande los datos bajan de línea en
+                      // vez de desbordarse.
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 2,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (progress.itemsTotal > 0)
+                            Text(
+                              '${progress.itemsReviewed} de '
+                              '${progress.itemsTotal} revisados',
+                              style: small,
+                            ),
+                          if (progress.shotsTotal > 0)
+                            Text(
+                              'Tomas ${progress.shotsTaken}/'
+                              '${progress.shotsTotal}',
+                              style: small,
+                            ),
+                          Text(
+                            photoCount == 1 ? '1 foto' : '$photoCount fotos',
+                            style: small,
+                          ),
+                          if (progress.defects > 0)
+                            _DefectsChip(count: progress.defects),
+                          if (pending > 0)
+                            Text(
+                              'Guardando $pending…',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.info,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
+                Icon(
+                  complete ? Icons.check_circle : Icons.radio_button_unchecked,
+                  semanticLabel: complete ? 'Completa' : 'Incompleta',
+                  color: complete ? AppColors.success : AppColors.border,
+                ),
+                if (_isDraft)
+                  PopupMenuButton<_AreaAction>(
+                    tooltip: 'Opciones de la sección',
+                    enabled: !readOnly,
+                    onSelected: (action) => switch (action) {
+                      _AreaAction.rename => _renameArea(area),
+                      _AreaAction.delete => _deleteArea(area, photoCount),
+                    },
+                    itemBuilder: (_) => [
+                      const PopupMenuItem(
+                        value: _AreaAction.rename,
+                        child: Text('Cambiar nombre'),
+                      ),
+                      if (!area.isRequired)
+                        const PopupMenuItem(
+                          value: _AreaAction.delete,
+                          child: Text(
+                            'Eliminar sección',
+                            style: TextStyle(color: AppColors.error),
+                          ),
+                        ),
+                    ],
+                  )
+                else
+                  const SizedBox(width: 12),
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -913,30 +893,28 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
   }
 
   /// Archivos sin fila: no pertenecen a ninguna sección.
-  List<Widget> _buildOrphanSlivers() => [
-    const SliverPadding(
-      padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
-      sliver: SliverToBoxAdapter(
-        child: Text(
-          'Archivos dañados',
-          style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.error),
-        ),
+  List<Widget> _buildOrphans() => [
+    const Padding(
+      padding: EdgeInsets.fromLTRB(0, 8, 0, 8),
+      child: Text(
+        'Archivos dañados',
+        style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.error),
       ),
     ),
-    SliverPadding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      sliver: SliverGrid.builder(
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 3,
-          mainAxisSpacing: 6,
-          crossAxisSpacing: 6,
-        ),
-        itemCount: _orphans.length,
-        itemBuilder: (context, index) => _DamagedTile(
-          label: 'Dañada',
-          onTap: _isDraft ? () => _openOrphan(_orphans[index]) : null,
-        ),
-      ),
+    GridView.count(
+      crossAxisCount: 3,
+      mainAxisSpacing: 6,
+      crossAxisSpacing: 6,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.only(bottom: 12),
+      children: [
+        for (final orphan in _orphans)
+          InspectionDamagedTile(
+            label: 'Dañada',
+            onTap: _isDraft ? () => _openOrphan(orphan) : null,
+          ),
+      ],
     ),
   ];
 
@@ -953,6 +931,7 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
     final saving = context.select<InspectionProvider, int>(
       (p) => p.pendingCount(widget.reportId),
     );
+    final missing = _validation?.issues.length ?? 0;
     return FilledButton.icon(
       onPressed: saving > 0 || _busy ? null : _complete,
       icon: saving > 0
@@ -961,7 +940,7 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
               height: 18,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
-          : const Icon(Icons.check_circle_outline),
+          : Icon(missing == 0 ? Icons.check_circle_outline : Icons.checklist),
       label: Text(
         saving > 0
             ? 'Guardando ${saving == 1 ? '1 foto' : '$saving fotos'}…'
@@ -987,6 +966,28 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
 }
 
 enum _AreaAction { rename, delete }
+
+class _DefectsChip extends StatelessWidget {
+  const _DefectsChip({required this.count});
+  final int count;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+    decoration: BoxDecoration(
+      color: AppColors.error.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(6),
+    ),
+    child: Text(
+      count == 1 ? '1 con daño' : '$count con daño',
+      style: const TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+        color: AppColors.error,
+      ),
+    ),
+  );
+}
 
 class _RenameAreaDialog extends StatefulWidget {
   const _RenameAreaDialog({required this.initialName});
@@ -1035,143 +1036,4 @@ class _RenameAreaDialogState extends State<_RenameAreaDialog> {
       ),
     ],
   );
-}
-
-class _MissingPhotoChip extends StatelessWidget {
-  const _MissingPhotoChip();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-    decoration: BoxDecoration(
-      color: AppColors.warning.withValues(alpha: 0.15),
-      borderRadius: BorderRadius.circular(6),
-    ),
-    child: const Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(Icons.warning_amber_rounded, size: 13, color: AppColors.warning),
-        SizedBox(width: 3),
-        Text(
-          'Falta foto',
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: AppColors.warning,
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _PhotoTile extends StatelessWidget {
-  const _PhotoTile({
-    required this.photo,
-    required this.provider,
-    required this.onTap,
-  });
-
-  final InspectionPhoto photo;
-  final InspectionProvider provider;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
-      child: Material(
-        color: AppColors.backgroundLevel2,
-        child: InkWell(
-          onTap: onTap,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              // Miniatura decodificada a 300 px: 100 fotos de 2048 px a
-              // tamaño completo agotarían la memoria.
-              Image.file(
-                provider.fileFor(photo.media.localPath),
-                cacheWidth: 300,
-                fit: BoxFit.cover,
-                gaplessPlayback: true,
-                errorBuilder: (_, _, _) => const _DamagedTile(),
-              ),
-              Positioned(left: 4, bottom: 4, child: _LabelChip(photo.label)),
-              if (photo.media.caption.isNotEmpty)
-                const Positioned(
-                  right: 4,
-                  top: 4,
-                  child: CircleAvatar(
-                    radius: 11,
-                    backgroundColor: AppColors.overlayDark,
-                    child: Icon(
-                      Icons.comment,
-                      size: 13,
-                      color: AppColors.pureWhite,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _LabelChip extends StatelessWidget {
-  const _LabelChip(this.label);
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-    decoration: BoxDecoration(
-      color: AppColors.overlayDark,
-      borderRadius: BorderRadius.circular(6),
-    ),
-    child: Text(
-      label,
-      style: const TextStyle(
-        fontSize: 11,
-        fontWeight: FontWeight.w600,
-        color: AppColors.pureWhite,
-      ),
-    ),
-  );
-}
-
-/// Foto cuyo archivo falta o no se puede leer, o archivo sin fila.
-class _DamagedTile extends StatelessWidget {
-  const _DamagedTile({this.label, this.onTap});
-
-  final String? label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final content = Container(
-      decoration: BoxDecoration(
-        color: AppColors.error.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.broken_image_outlined, color: AppColors.error),
-          const SizedBox(height: 4),
-          Text(
-            label ?? 'Foto dañada',
-            style: const TextStyle(fontSize: 11, color: AppColors.error),
-          ),
-        ],
-      ),
-    );
-    if (onTap == null) return content;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: content,
-    );
-  }
 }

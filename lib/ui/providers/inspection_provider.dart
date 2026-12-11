@@ -158,6 +158,9 @@ class InspectionProvider extends ChangeNotifier {
   Future<void> saveGeneralNotes(String reportId, String text) =>
       _ignoreIfLocked(() => _dao.updateGeneralNotes(reportId, text));
 
+  Future<InspectionSnapshot?> getSnapshot(String reportId) =>
+      _dao.getSnapshot(reportId);
+
   /// Todo el inventario, actualizado con cada cambio.
   Stream<InspectionSnapshot?> watchSnapshot(String reportId) =>
       _dao.watchSnapshot(reportId);

@@ -4,15 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/constants/inspection_constants.dart';
+import '../../core/constants/inspection_checklist.dart';
 import '../../core/theme/app_colors.dart';
-import '../../data/local/app_database.dart';
 import '../../data/local/daos/inspection_dao.dart';
 import '../providers/inspection_provider.dart';
 import '../widgets/inspection_area_icon.dart';
 
-/// Foto ampliada con zoom, su comentario, etiqueta, sección y fecha de
-/// captura. Desde aquí se mueve a otra sección o se elimina.
+/// Foto ampliada con zoom, su comentario, etiqueta, sección, vínculo
+/// (elemento, contador o toma guiada) y fecha de captura. Desde aquí se
+/// elimina.
 class InspectionPhotoScreen extends StatefulWidget {
   const InspectionPhotoScreen({
     super.key,
@@ -34,36 +34,35 @@ class _InspectionPhotoScreenState extends State<InspectionPhotoScreen>
 
   late final InspectionProvider _provider;
   final _captionController = TextEditingController();
-  StreamSubscription<InspectionReport?>? _reportSub;
-  StreamSubscription<List<InspectionPhoto>>? _photosSub;
+  StreamSubscription<InspectionSnapshot?>? _snapshotSub;
 
-  InspectionReport? _report;
+  InspectionSnapshot? _snapshot;
   InspectionPhoto? _photo;
   bool _loaded = false;
   bool _captionInitialized = false;
   bool _leaving = false;
   Timer? _captionTimer;
 
-  bool get _isDraft => _report?.status == InspectionStatus.draft;
+  bool get _isDraft => _snapshot?.isDraft ?? false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _provider = context.read<InspectionProvider>();
-    _reportSub = _provider.watchReport(widget.reportId).listen((report) {
-      if (mounted) setState(() => _report = report);
-    });
-    _photosSub = _provider.watchPhotos(widget.reportId).listen(_onPhotos);
+    _snapshotSub = _provider.watchSnapshot(widget.reportId).listen(_onSnapshot);
     _provider.ensureReady().then((_) {
       if (mounted) setState(() {});
     });
   }
 
-  void _onPhotos(List<InspectionPhoto> photos) {
+  void _onSnapshot(InspectionSnapshot? snapshot) {
     if (!mounted) return;
-    final photo = photos.where((p) => p.media.id == widget.mediaId).firstOrNull;
+    final photo = snapshot?.photos
+        .where((p) => p.media.id == widget.mediaId)
+        .firstOrNull;
     setState(() {
+      _snapshot = snapshot;
       _photo = photo;
       _loaded = true;
       if (photo != null && !_captionInitialized) {
@@ -92,8 +91,7 @@ class _InspectionPhotoScreenState extends State<InspectionPhotoScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _flushCaption();
-    _reportSub?.cancel();
-    _photosSub?.cancel();
+    _snapshotSub?.cancel();
     _captionController.dispose();
     super.dispose();
   }
@@ -113,14 +111,68 @@ class _InspectionPhotoScreenState extends State<InspectionPhotoScreen>
     if (_captionTimer != null) await _saveCaption();
   }
 
+  /// A qué está ligada la foto, o null si es libre.
+  String? _linkText(InspectionPhoto photo) {
+    final snapshot = _snapshot;
+    final media = photo.media;
+    if (snapshot == null) return null;
+    if (media.itemId != null) {
+      for (final item in snapshot.items) {
+        if (item.id != media.itemId) continue;
+        final name = InspectionChecklist.itemName(
+          photo.area.areaType,
+          item.itemSlug,
+        );
+        final condition = InspectionCondition.fromValue(item.condition);
+        return condition == null
+            ? 'Foto de: $name'
+            : 'Foto de: $name (${condition.label})';
+      }
+    }
+    if (media.meterId != null) {
+      for (final meter in snapshot.meters) {
+        if (meter.id != media.meterId) continue;
+        final service = InspectionMeterService.fromValue(meter.service);
+        return 'Contador de ${service?.label.toLowerCase() ?? meter.service}';
+      }
+    }
+    final slot = InspectionShotSlot.fromValue(media.shotSlot);
+    if (slot != null) return 'Toma guiada: ${slot.title}';
+    return null;
+  }
+
+  /// Borrarla deja sin foto algo que la exige.
+  bool _isOnlyRequiredPhoto(InspectionPhoto photo) {
+    final snapshot = _snapshot;
+    final media = photo.media;
+    if (snapshot == null) return false;
+    if (media.shotSlot != null) return true;
+    if (media.itemId != null) {
+      final item = snapshot.items.where((i) => i.id == media.itemId);
+      final needs =
+          item.isNotEmpty &&
+          (InspectionCondition.fromValue(item.first.condition)?.needsEvidence ??
+              false);
+      return needs && snapshot.photosOfItem(media.itemId!).length == 1;
+    }
+    if (media.meterId != null) {
+      return snapshot.photosOfMeter(media.meterId!).length == 1;
+    }
+    return false;
+  }
+
   Future<void> _delete() async {
+    final photo = _photo;
+    final required = photo != null && _isOnlyRequiredPhoto(photo);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Eliminar ${_photo?.label ?? 'foto'}'),
-        content: const Text(
+        content: Text(
           'La foto se borrará del teléfono y las siguientes de la sección '
-          'se renumerarán.',
+          'se renumerarán.'
+          '${required ? '\n\nEs la foto que pide el inventario: tendrás que '
+                    'tomar otra antes de finalizar.' : ''}',
         ),
         actions: [
           TextButton(
@@ -245,6 +297,25 @@ class _InspectionPhotoScreenState extends State<InspectionPhotoScreen>
                   ),
                 ],
               ),
+              if (_linkText(photo) case final link?) ...[
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    const Icon(Icons.link, size: 16, color: AppColors.info),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        link,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.info,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 4),
               Text(
                 '${photo.label} · ${_dateFormat.format(localCapture)}',
@@ -268,7 +339,7 @@ class _InspectionPhotoScreenState extends State<InspectionPhotoScreen>
                 readOnly: !_isDraft,
                 minLines: 1,
                 maxLines: 4,
-                maxLength: 500,
+                maxLength: InspectionLimits.captionMax,
                 textCapitalization: TextCapitalization.sentences,
                 onChanged: _onCaptionChanged,
                 decoration: InputDecoration(

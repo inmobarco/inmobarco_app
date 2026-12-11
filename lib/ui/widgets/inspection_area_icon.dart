@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 /// Ícono de una sección del inventario según su slug.
 IconData inspectionAreaIcon(String areaType) => switch (areaType) {
+  'general' => Icons.door_front_door_outlined,
   'cocina' => Icons.kitchen_outlined,
   'bano' => Icons.bathtub_outlined,
   'sala' => Icons.weekend_outlined,
