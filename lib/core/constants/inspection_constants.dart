@@ -127,8 +127,12 @@ class InspectionUploadStatus {
 class InspectionSyncStatus {
   InspectionSyncStatus._();
 
-  /// El servidor no lo tiene, o se reabrió y hay que enviarlo de nuevo.
+  /// No se ha pedido enviarlo: borrador, recién finalizado, reabierto, o
+  /// sacado de la cola por un error que reintentar no arregla.
   static const String local = 'local';
+
+  /// El asesor tocó "Enviar" y el servidor todavía no lo tiene.
+  static const String queued = 'queued';
 
   /// El servidor recibió el `PUT` y faltan fotos o el `submit`.
   static const String receiving = 'receiving';
@@ -142,6 +146,10 @@ class InspectionSyncStatus {
   /// Ya no se envía: entregado o dado de baja.
   static bool isFinal(String status) =>
       status == submitted || status == withdrawn;
+
+  /// En cola de envío: pedido y sin entregar.
+  static bool isPending(String status) =>
+      status == queued || status == receiving;
 }
 
 /// Una sección del catálogo.

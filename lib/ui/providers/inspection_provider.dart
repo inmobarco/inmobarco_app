@@ -589,6 +589,7 @@ class InspectionProvider extends ChangeNotifier {
     InspectionError.requiredAreaLocked =>
       'Las secciones obligatorias no se pueden eliminar.',
     InspectionError.shotTaken => 'Esa toma ya tiene foto.',
+    InspectionError.notQueued => 'El inventario no está en cola de envío.',
   };
 
   /// Mensaje cuando el teléfono no tiene espacio para seguir.

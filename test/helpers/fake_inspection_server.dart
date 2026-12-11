@@ -1,0 +1,239 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+
+/// Un inventario tal como lo guarda el servidor falso.
+class FakeServerReport {
+  /// Id de la foto → `size_bytes` del último `PUT`, en orden.
+  final media = <String, int>{};
+  final confirmed = <String>{};
+  int revision = 0;
+  String status = 'receiving';
+
+  List<String> get pending => [
+    for (final id in media.keys)
+      if (!confirmed.contains(id)) id,
+  ];
+}
+
+/// API de inventarios y R2 en memoria, con las reglas de
+/// `docs/inspections/api_sincronizacion.md`. Sirve a la vez al Dio de la API
+/// (`https://api.test`) y al de las subidas (`https://r2.test`).
+class FakeInspectionServer implements HttpClientAdapter {
+  final reports = <String, FakeServerReport>{};
+
+  /// Lo que hay en R2: id de la foto → bytes recibidos.
+  final r2 = <String, int>{};
+
+  /// Peticiones en orden: `PUT /inspections/r1`, `R2 f1`…
+  final log = <String>[];
+
+  /// Cabeceras de cada subida a R2.
+  final r2Headers = <Map<String, dynamic>>[];
+
+  /// Sin red: ni la API ni R2 responden.
+  bool offline = false;
+
+  /// Sin red solo para R2 después de esta cantidad de subidas.
+  int? r2OfflineAfter;
+
+  /// Las próximas N subidas a R2 responden 403 (URL vencida).
+  int r2Forbidden = 0;
+
+  /// Las próximas N confirmaciones dicen `size_mismatch` y borran la foto.
+  int sizeMismatches = 0;
+
+  /// `expires_at` de las URLs.
+  DateTime expiresAt = DateTime.utc(2100);
+
+  /// Respuestas forzadas por ruta (`PUT /inspections/r1`, `POST …/submit`).
+  final forced = <String, ResponseBody Function()>{};
+
+  int get r2Uploads => log.where((l) => l.startsWith('R2 ')).length;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    final bytes = requestStream == null
+        ? <int>[]
+        : await requestStream.expand((chunk) => chunk).toList();
+    final uri = options.uri;
+
+    if (uri.host == 'r2.test') {
+      final id = uri.pathSegments.last;
+      final failAfter = r2OfflineAfter;
+      if (offline || (failAfter != null && r2Uploads >= failAfter)) {
+        throw DioException.connectionError(
+          requestOptions: options,
+          reason: 'offline',
+        );
+      }
+      log.add('R2 $id');
+      r2Headers.add(Map.of(options.headers));
+      if (r2Forbidden > 0) {
+        r2Forbidden--;
+        return ResponseBody.fromString('expired', 403);
+      }
+      r2[id] = bytes.length;
+      return ResponseBody.fromString('', 200);
+    }
+
+    if (offline) {
+      throw DioException.connectionError(
+        requestOptions: options,
+        reason: 'offline',
+      );
+    }
+    final route = '${options.method} ${uri.path}';
+    log.add(route);
+    final force = forced.remove(route);
+    if (force != null) return force();
+
+    final body = bytes.isEmpty ? null : jsonDecode(utf8.decode(bytes));
+    final segments = uri.pathSegments; // inspections, {id}, …
+    final reportId = segments[1];
+    final report = reports[reportId];
+
+    if (options.method == 'PUT') {
+      return _put(reportId, report, body as Map<String, dynamic>);
+    }
+    if (report == null) {
+      return json(404, {'detail': 'Inventario no encontrado'});
+    }
+    if (route.endsWith('/upload-urls')) {
+      return _uploadUrls(reportId, report, body as Map<String, dynamic>);
+    }
+    if (route.endsWith('/confirm')) {
+      return _confirm(report, body as Map<String, dynamic>);
+    }
+    if (route.endsWith('/submit')) return _submit(reportId, report);
+    return json(404, {'detail': 'Not Found'});
+  }
+
+  ResponseBody _put(
+    String reportId,
+    FakeServerReport? existing,
+    Map<String, dynamic> body,
+  ) {
+    if (existing?.status == 'submitted') {
+      return json(409, {
+        'detail': 'El inventario ya fue entregado y no se puede modificar',
+      });
+    }
+    final report = existing ?? FakeServerReport();
+    final sizes = {
+      for (final m in (body['media'] as List).cast<Map>())
+        m['id'] as String: m['size_bytes'] as int,
+    };
+    // Una foto conserva su estado si no cambia su tamaño.
+    report.confirmed.removeWhere((id) => sizes[id] != report.media[id]);
+    report.media
+      ..clear()
+      ..addAll(sizes);
+    report.revision++;
+    reports[reportId] = report;
+    return json(200, {
+      'report_id': reportId,
+      'status': 'receiving',
+      'revision': report.revision,
+      'total_media': report.media.length,
+      'confirmed_media': report.confirmed.length,
+      'pending_media_ids': report.pending,
+    });
+  }
+
+  ResponseBody _uploadUrls(
+    String reportId,
+    FakeServerReport report,
+    Map<String, dynamic> body,
+  ) {
+    final ids = (body['media_ids'] as List).cast<String>();
+    final foreign = [
+      for (final id in ids)
+        if (!report.media.containsKey(id)) id,
+    ];
+    if (foreign.isNotEmpty) {
+      return json(400, {
+        'detail': {
+          'message': 'Fotos que no son de este inventario',
+          'media_ids': foreign,
+        },
+      });
+    }
+    return json(200, {
+      'expires_at': expiresAt.toIso8601String(),
+      'uploads': [
+        for (final id in ids)
+          if (!report.confirmed.contains(id))
+            {
+              'media_id': id,
+              'method': 'PUT',
+              'url': 'https://r2.test/$reportId/$id?X-Amz-Signature=secret',
+              'headers': {'Content-Type': 'image/jpeg'},
+            },
+      ],
+      'already_confirmed': [
+        for (final id in ids)
+          if (report.confirmed.contains(id)) id,
+      ],
+    });
+  }
+
+  ResponseBody _confirm(FakeServerReport report, Map<String, dynamic> body) {
+    final confirmed = <String>[];
+    final missing = <String>[];
+    final mismatch = <String>[];
+    for (final id in (body['media_ids'] as List).cast<String>()) {
+      final stored = r2[id];
+      if (stored == null) {
+        missing.add(id);
+      } else if (stored != report.media[id] || sizeMismatches > 0) {
+        if (sizeMismatches > 0) sizeMismatches--;
+        r2.remove(id);
+        mismatch.add(id);
+      } else {
+        report.confirmed.add(id);
+        confirmed.add(id);
+      }
+    }
+    return json(200, {
+      'confirmed': confirmed,
+      'missing': missing,
+      'size_mismatch': mismatch,
+      'pending_remaining': report.pending.length,
+    });
+  }
+
+  ResponseBody _submit(String reportId, FakeServerReport report) {
+    if (report.pending.isNotEmpty) {
+      return json(409, {
+        'detail': {
+          'message': 'Faltan fotos por subir',
+          'pending_media_ids': report.pending,
+        },
+      });
+    }
+    report.status = 'submitted';
+    return json(200, {
+      'report_id': reportId,
+      'status': 'submitted',
+      'submitted_at': '2026-12-10T15:41:02Z',
+      'total_media': report.media.length,
+    });
+  }
+
+  static ResponseBody json(int status, Object body) => ResponseBody.fromString(
+    jsonEncode(body),
+    status,
+    headers: {
+      Headers.contentTypeHeader: [Headers.jsonContentType],
+    },
+  );
+
+  @override
+  void close({bool force = false}) {}
+}

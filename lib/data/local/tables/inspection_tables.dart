@@ -62,7 +62,8 @@ class InspectionReports extends Table {
   // Columnas de la v4: envío a la API (etapa 4). [syncedAt] (v1) guarda el
   // `submitted_at` que devuelve el servidor.
 
-  /// `InspectionSyncStatus`.
+  /// `InspectionSyncStatus` (`local`, `queued`, `receiving`, `submitted`,
+  /// `withdrawn`).
   TextColumn get syncStatus => text().withDefault(const Constant('local'))();
 
   /// `revision` del último `PUT` aceptado.

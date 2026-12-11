@@ -37,6 +37,13 @@ void main() {
     return id;
   }
 
+  /// Finalizado y con "Enviar" tocado.
+  Future<String> queuedReport({int advisorId = 7}) async {
+    final id = await completedReport(advisorId: advisorId);
+    await dao.queueForSend(id);
+    return id;
+  }
+
   Future<InspectionReport> report(String id) async =>
       (await dao.getReport(id))!;
 
@@ -60,28 +67,68 @@ void main() {
     });
   });
 
-  test('reportsToSync: completed and not delivered, oldest first', () async {
-    final draft = await newReport();
-    final first = await completedReport();
-    final second = await completedReport();
-    final submitted = await completedReport();
-    await dao.markSubmitted(submitted, DateTime.utc(2026, 12, 10));
-    await completedReport(advisorId: 8);
+  group('queueForSend', () {
+    test('queues a completed report and clears its last error', () async {
+      final id = await completedReport();
+      await dao.queueForSend(id);
+      await dao.recordSyncFailure(id, 'Sin conexión con el servidor.');
+      expect((await report(id)).syncAttempts, 1);
 
-    final ids = [for (final r in await dao.reportsToSync(7)) r.id];
-    expect(ids, [first, second]);
-    expect(ids, isNot(contains(draft)));
+      await dao.queueForSend(id); // "Enviar" otra vez.
+      final r = await report(id);
+      expect(r.syncStatus, InspectionSyncStatus.queued);
+      expect(r.syncAttempts, 0);
+      expect(r.syncError, isNull);
+      expect(r.lastSyncAttemptAt, isNull);
+    });
+
+    test('a half-sent report keeps going from where it was', () async {
+      final id = await queuedReport();
+      await dao.markReceived(id, revision: 1, pendingMediaIds: const []);
+      await dao.queueForSend(id);
+      expect((await report(id)).syncStatus, InspectionSyncStatus.receiving);
+    });
+
+    test('refuses drafts and delivered reports', () async {
+      await expectLater(
+        dao.queueForSend(await newReport()),
+        throwsInspection(InspectionError.notCompleted),
+      );
+      final id = await queuedReport();
+      await dao.markSubmitted(id, DateTime.utc(2026, 12, 10));
+      await expectLater(
+        dao.queueForSend(id),
+        throwsInspection(InspectionError.alreadySynced),
+      );
+      await expectLater(
+        dao.queueForSend('gone'),
+        throwsInspection(InspectionError.notFound),
+      );
+    });
+  });
+
+  test('reportsToSync: queued and not delivered, oldest first', () async {
+    await newReport();
+    await completedReport(); // Sin "Enviar".
+    final first = await queuedReport();
+    final second = await queuedReport();
+    await dao.markReceived(second, revision: 1, pendingMediaIds: const []);
+    final submitted = await queuedReport();
+    await dao.markSubmitted(submitted, DateTime.utc(2026, 12, 10));
+    await queuedReport(advisorId: 8);
+
+    expect([for (final r in await dao.reportsToSync(7)) r.id], [first, second]);
   });
 
   test('countUnsent counts drafts and undelivered reports', () async {
     expect(await dao.countUnsent(7), 0);
     await newReport();
-    await completedReport(); // Finalizado, sin enviar.
-    final receiving = await completedReport();
+    await completedReport();
+    final receiving = await queuedReport();
     await dao.markReceived(receiving, revision: 1, pendingMediaIds: const []);
-    final submitted = await completedReport();
+    final submitted = await queuedReport();
     await dao.markSubmitted(submitted, DateTime.utc(2026, 12, 10));
-    final withdrawn = await completedReport();
+    final withdrawn = await queuedReport();
     await dao.markWithdrawn(withdrawn);
     await newReport(advisorId: 8);
 
@@ -89,7 +136,7 @@ void main() {
   });
 
   test('markReceived follows the server pending list', () async {
-    final id = await completedReport();
+    final id = await queuedReport();
     final media = (await uploadStatus(id)).keys.toList();
     expect(media.length, greaterThan(2));
 
@@ -113,7 +160,7 @@ void main() {
   });
 
   test('confirmed and pending photos', () async {
-    final id = await completedReport();
+    final id = await queuedReport();
     final media = (await uploadStatus(id)).keys.toList();
     await dao.markReceived(id, revision: 1, pendingMediaIds: media);
 
@@ -131,7 +178,7 @@ void main() {
   });
 
   test('markSubmitted delivers the report and all its photos', () async {
-    final id = await completedReport();
+    final id = await queuedReport();
     await dao.markReceived(id, revision: 3, pendingMediaIds: const []);
     await dao.markSubmitted(id, DateTime.parse('2026-12-10T15:41:02Z'));
 
@@ -152,7 +199,7 @@ void main() {
   });
 
   test('a withdrawn report cannot be reopened or sent', () async {
-    final id = await completedReport();
+    final id = await queuedReport();
     await dao.markWithdrawn(id);
     expect((await report(id)).syncStatus, InspectionSyncStatus.withdrawn);
     expect(await dao.reportsToSync(7), isEmpty);
@@ -162,11 +209,26 @@ void main() {
     );
   });
 
-  test('reopening a received report sends it again from the start', () async {
+  test('send steps need the report in the queue', () async {
     final id = await completedReport();
-    await dao.recordSyncFailure(id, 'Sin conexión con el servidor');
+    await expectLater(
+      dao.markReceived(id, revision: 1, pendingMediaIds: const []),
+      throwsInspection(InspectionError.notQueued),
+    );
+    await expectLater(
+      dao.markSubmitted(id, DateTime.utc(2026, 12, 10)),
+      throwsInspection(InspectionError.notQueued),
+    );
+    // Un fallo tardío no ensucia un inventario que ya no está en cola.
+    await dao.recordSyncFailure(id, 'Sin conexión con el servidor.');
+    expect((await report(id)).syncError, isNull);
+  });
+
+  test('reopening a received report sends it again from the start', () async {
+    final id = await queuedReport();
+    await dao.recordSyncFailure(id, 'Sin conexión con el servidor.');
     await dao.markReceived(id, revision: 1, pendingMediaIds: const []);
-    await dao.recordSyncFailure(id, 'Sin conexión con el servidor');
+    await dao.recordSyncFailure(id, 'Sin conexión con el servidor.');
 
     await dao.reopenReport(id);
     var r = await report(id);
@@ -182,21 +244,21 @@ void main() {
       throwsInspection(InspectionError.notCompleted),
     );
     await dao.completeReport(id);
-    expect([for (final r in await dao.reportsToSync(7)) r.id], [id]);
     r = await report(id);
     expect(r.syncStatus, InspectionSyncStatus.local);
+    expect(await dao.reportsToSync(7), isEmpty, reason: 'needs "Enviar"');
   });
 
   test('failures count attempts; a step that works clears them', () async {
-    final id = await completedReport();
+    final id = await queuedReport();
     final updatedAt = (await report(id)).updatedAt;
-    await dao.recordSyncFailure(id, 'Sin conexión con el servidor');
+    await dao.recordSyncFailure(id, 'Sin conexión con el servidor.');
     await dao.recordSyncFailure(id, 'Error 500 del servidor');
     var r = await report(id);
     expect(r.syncAttempts, 2);
     expect(r.syncError, 'Error 500 del servidor');
     expect(r.lastSyncAttemptAt, isNotNull);
-    expect(r.syncStatus, InspectionSyncStatus.local);
+    expect(r.syncStatus, InspectionSyncStatus.queued);
 
     await dao.markReceived(id, revision: 1, pendingMediaIds: const []);
     r = await report(id);
@@ -205,5 +267,18 @@ void main() {
     expect(r.updatedAt, updatedAt, reason: 'the content did not change');
 
     await dao.recordSyncFailure('gone', 'x'); // No falla.
+  });
+
+  test('a failure that retrying cannot fix leaves the queue', () async {
+    final id = await queuedReport();
+    await dao.markReceived(id, revision: 1, pendingMediaIds: const []);
+    await dao.markSendFailed(id, 'El servidor rechazó los datos.');
+
+    final r = await report(id);
+    expect(r.syncStatus, InspectionSyncStatus.local);
+    expect(r.syncError, 'El servidor rechazó los datos.');
+    expect(r.syncAttempts, 1);
+    expect(await dao.reportsToSync(7), isEmpty);
+    expect(await dao.countUnsent(7), 1);
   });
 }

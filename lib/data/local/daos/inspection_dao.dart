@@ -33,6 +33,9 @@ enum InspectionError {
 
   /// La toma guiada ya tiene foto.
   shotTaken,
+
+  /// Paso del envío sobre un inventario que no está en cola.
+  notQueued,
 }
 
 class InspectionException implements Exception {
@@ -592,8 +595,8 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
   // Envío a la API (etapa 4)
   // ---------------------------------------------------------------------------
 
-  /// Inventarios finalizados del asesor que faltan por entregar, los más
-  /// antiguos primero.
+  /// Inventarios del asesor en cola de envío ("Enviar" ya tocado, sin
+  /// entregar), los más antiguos primero.
   Future<List<InspectionReport>> reportsToSync(int advisorId) =>
       (select(inspectionReports)
             ..where(
@@ -601,7 +604,7 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
                   r.advisorId.equals(advisorId) &
                   r.status.equals(InspectionStatus.completed) &
                   r.syncStatus.isIn(const [
-                    InspectionSyncStatus.local,
+                    InspectionSyncStatus.queued,
                     InspectionSyncStatus.receiving,
                   ]),
             )
@@ -626,6 +629,55 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
             .getSingle();
     return row.read(count) ?? 0;
   }
+
+  /// "Enviar": pone en cola un inventario finalizado y sin entregar. Borra
+  /// el error y los intentos para que salga ya. Si ya estaba a medio enviar,
+  /// sigue desde ahí. Lanza [InspectionError.notCompleted] si es borrador y
+  /// [InspectionError.alreadySynced] si ya se entregó.
+  Future<void> queueForSend(String reportId) => transaction(() async {
+    final report = await getReport(reportId);
+    if (report == null) {
+      throw const InspectionException(InspectionError.notFound);
+    }
+    if (report.status != InspectionStatus.completed) {
+      throw const InspectionException(InspectionError.notCompleted);
+    }
+    if (InspectionSyncStatus.isFinal(report.syncStatus)) {
+      throw const InspectionException(InspectionError.alreadySynced);
+    }
+    await (update(
+      inspectionReports,
+    )..where((r) => r.id.equals(reportId))).write(
+      InspectionReportsCompanion(
+        syncStatus: Value(
+          report.syncStatus == InspectionSyncStatus.receiving
+              ? InspectionSyncStatus.receiving
+              : InspectionSyncStatus.queued,
+        ),
+        syncAttempts: const Value(0),
+        lastSyncAttemptAt: const Value(null),
+        syncError: const Value(null),
+      ),
+    );
+  });
+
+  /// Un error que reintentar no arregla: sale de la cola (`local`) con
+  /// [error] para que el asesor lo vea y vuelva a tocar "Enviar" o lo
+  /// reabra.
+  Future<void> markSendFailed(String reportId, String error) =>
+      transaction(() async {
+        final report = await _requireSyncable(reportId);
+        await (update(
+          inspectionReports,
+        )..where((r) => r.id.equals(reportId))).write(
+          InspectionReportsCompanion(
+            syncStatus: const Value(InspectionSyncStatus.local),
+            syncAttempts: Value(report.syncAttempts + 1),
+            lastSyncAttemptAt: Value(_now()),
+            syncError: Value(error),
+          ),
+        );
+      });
 
   /// El servidor aceptó el `PUT`: guarda la revisión y deja el estado de
   /// cada foto como lo dice el servidor (las de [pendingMediaIds] faltan por
@@ -731,11 +783,14 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
     );
   });
 
-  /// Un intento de envío que falló: suma el intento y guarda [error] para
-  /// mostrarlo. No cambia el estado.
+  /// Un intento de envío que falló y se reintentará: suma el intento y
+  /// guarda [error] para mostrarlo. No cambia el estado. No hace nada si el
+  /// inventario ya no está en cola.
   Future<void> recordSyncFailure(String reportId, String error) async {
     final report = await getReport(reportId);
-    if (report == null) return;
+    if (report == null || !InspectionSyncStatus.isPending(report.syncStatus)) {
+      return;
+    }
     await (update(
       inspectionReports,
     )..where((r) => r.id.equals(reportId))).write(
@@ -747,7 +802,9 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
     );
   }
 
-  /// Finalizado y sin entregar; si no, [InspectionException].
+  /// En cola de envío; si no, [InspectionException]. Así un envío que se
+  /// quedó atrás (el inventario se reabrió, se borró o salió de la cola) no
+  /// cambia nada.
   Future<InspectionReport> _requireSyncable(String reportId) async {
     final report = await getReport(reportId);
     if (report == null) {
@@ -758,6 +815,9 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
     }
     if (InspectionSyncStatus.isFinal(report.syncStatus)) {
       throw const InspectionException(InspectionError.alreadySynced);
+    }
+    if (!InspectionSyncStatus.isPending(report.syncStatus)) {
+      throw const InspectionException(InspectionError.notQueued);
     }
     return report;
   }

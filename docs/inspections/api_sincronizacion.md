@@ -352,6 +352,14 @@ Las columnas locales (`uploadStatus`, `attempts`, `lastError`, `syncedAt`) son p
   `^[a-z][a-z0-9]*_[0-9]+$` (el ejemplo de arriba también lo usa).
 - **`contract_number`:** ya existe la columna en Drift (v2); se guarda en
   mayúsculas como en el servidor.
+- **Envío (etapa 4, bloque B):** el asesor toca "Enviar" en un inventario
+  finalizado (`sync_status = queued`); la app lo intenta ya y, si falla por
+  red o servidor, reintenta sola (al arrancar, al volver la red y cada
+  5 minutos en primer plano, espaciando tras fallos seguidos). Usa WiFi o
+  datos móviles. Los errores que reintentar no arregla (400, 413, 422, 404,
+  falta un archivo) lo sacan de la cola con el mensaje en `sync_error`. Al
+  entregarlo se borran sus fotos del teléfono; el registro del inventario
+  queda.
 - **`checklist_version`:** la app siempre envía 1. No hay inventarios de las
   etapas 1 y 2 en producción.
 - **Las longitudes máximas** de los textos (`InspectionLimits` en
