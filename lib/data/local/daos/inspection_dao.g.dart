@@ -7,6 +7,9 @@ mixin _$InspectionDaoMixin on DatabaseAccessor<AppDatabase> {
   $InspectionReportsTable get inspectionReports =>
       attachedDatabase.inspectionReports;
   $InspectionAreasTable get inspectionAreas => attachedDatabase.inspectionAreas;
+  $InspectionItemsTable get inspectionItems => attachedDatabase.inspectionItems;
+  $InspectionMetersTable get inspectionMeters =>
+      attachedDatabase.inspectionMeters;
   $InspectionMediaItemsTable get inspectionMediaItems =>
       attachedDatabase.inspectionMediaItems;
   InspectionDaoManager get managers => InspectionDaoManager(this);
@@ -24,6 +27,16 @@ class InspectionDaoManager {
       $$InspectionAreasTableTableManager(
         _db.attachedDatabase,
         _db.inspectionAreas,
+      );
+  $$InspectionItemsTableTableManager get inspectionItems =>
+      $$InspectionItemsTableTableManager(
+        _db.attachedDatabase,
+        _db.inspectionItems,
+      );
+  $$InspectionMetersTableTableManager get inspectionMeters =>
+      $$InspectionMetersTableTableManager(
+        _db.attachedDatabase,
+        _db.inspectionMeters,
       );
   $$InspectionMediaItemsTableTableManager get inspectionMediaItems =>
       $$InspectionMediaItemsTableTableManager(

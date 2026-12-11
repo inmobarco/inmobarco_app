@@ -4,7 +4,8 @@
 //
 import 'package:drift/drift.dart';
 
-class InspectionReports extends Table with TableInfo {
+class InspectionReports extends Table
+    with TableInfo<InspectionReports, InspectionReportsData> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -141,8 +142,62 @@ class InspectionReports extends Table with TableInfo {
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
-    throw UnsupportedError('TableInfo.map in schema verification code');
+  InspectionReportsData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return InspectionReportsData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      reportType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}report_type'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      propertyIdWasi: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}property_id_wasi'],
+      ),
+      propertyReference: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}property_reference'],
+      ),
+      propertyLabel: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}property_label'],
+      )!,
+      unitLabel: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit_label'],
+      ),
+      generalNotes: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}general_notes'],
+      )!,
+      advisorId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}advisor_id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      completedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}completed_at'],
+      ),
+      syncedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}synced_at'],
+      ),
+    );
   }
 
   @override
@@ -156,7 +211,446 @@ class InspectionReports extends Table with TableInfo {
   bool get dontWriteConstraints => true;
 }
 
-class InspectionAreas extends Table with TableInfo {
+class InspectionReportsData extends DataClass
+    implements Insertable<InspectionReportsData> {
+  final String id;
+  final String reportType;
+  final String status;
+  final String? propertyIdWasi;
+  final String? propertyReference;
+  final String propertyLabel;
+  final String? unitLabel;
+  final String generalNotes;
+  final int advisorId;
+  final String createdAt;
+  final String updatedAt;
+  final String? completedAt;
+  final String? syncedAt;
+  const InspectionReportsData({
+    required this.id,
+    required this.reportType,
+    required this.status,
+    this.propertyIdWasi,
+    this.propertyReference,
+    required this.propertyLabel,
+    this.unitLabel,
+    required this.generalNotes,
+    required this.advisorId,
+    required this.createdAt,
+    required this.updatedAt,
+    this.completedAt,
+    this.syncedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['report_type'] = Variable<String>(reportType);
+    map['status'] = Variable<String>(status);
+    if (!nullToAbsent || propertyIdWasi != null) {
+      map['property_id_wasi'] = Variable<String>(propertyIdWasi);
+    }
+    if (!nullToAbsent || propertyReference != null) {
+      map['property_reference'] = Variable<String>(propertyReference);
+    }
+    map['property_label'] = Variable<String>(propertyLabel);
+    if (!nullToAbsent || unitLabel != null) {
+      map['unit_label'] = Variable<String>(unitLabel);
+    }
+    map['general_notes'] = Variable<String>(generalNotes);
+    map['advisor_id'] = Variable<int>(advisorId);
+    map['created_at'] = Variable<String>(createdAt);
+    map['updated_at'] = Variable<String>(updatedAt);
+    if (!nullToAbsent || completedAt != null) {
+      map['completed_at'] = Variable<String>(completedAt);
+    }
+    if (!nullToAbsent || syncedAt != null) {
+      map['synced_at'] = Variable<String>(syncedAt);
+    }
+    return map;
+  }
+
+  InspectionReportsCompanion toCompanion(bool nullToAbsent) {
+    return InspectionReportsCompanion(
+      id: Value(id),
+      reportType: Value(reportType),
+      status: Value(status),
+      propertyIdWasi: propertyIdWasi == null && nullToAbsent
+          ? const Value.absent()
+          : Value(propertyIdWasi),
+      propertyReference: propertyReference == null && nullToAbsent
+          ? const Value.absent()
+          : Value(propertyReference),
+      propertyLabel: Value(propertyLabel),
+      unitLabel: unitLabel == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unitLabel),
+      generalNotes: Value(generalNotes),
+      advisorId: Value(advisorId),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      completedAt: completedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(completedAt),
+      syncedAt: syncedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(syncedAt),
+    );
+  }
+
+  factory InspectionReportsData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return InspectionReportsData(
+      id: serializer.fromJson<String>(json['id']),
+      reportType: serializer.fromJson<String>(json['reportType']),
+      status: serializer.fromJson<String>(json['status']),
+      propertyIdWasi: serializer.fromJson<String?>(json['propertyIdWasi']),
+      propertyReference: serializer.fromJson<String?>(
+        json['propertyReference'],
+      ),
+      propertyLabel: serializer.fromJson<String>(json['propertyLabel']),
+      unitLabel: serializer.fromJson<String?>(json['unitLabel']),
+      generalNotes: serializer.fromJson<String>(json['generalNotes']),
+      advisorId: serializer.fromJson<int>(json['advisorId']),
+      createdAt: serializer.fromJson<String>(json['createdAt']),
+      updatedAt: serializer.fromJson<String>(json['updatedAt']),
+      completedAt: serializer.fromJson<String?>(json['completedAt']),
+      syncedAt: serializer.fromJson<String?>(json['syncedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'reportType': serializer.toJson<String>(reportType),
+      'status': serializer.toJson<String>(status),
+      'propertyIdWasi': serializer.toJson<String?>(propertyIdWasi),
+      'propertyReference': serializer.toJson<String?>(propertyReference),
+      'propertyLabel': serializer.toJson<String>(propertyLabel),
+      'unitLabel': serializer.toJson<String?>(unitLabel),
+      'generalNotes': serializer.toJson<String>(generalNotes),
+      'advisorId': serializer.toJson<int>(advisorId),
+      'createdAt': serializer.toJson<String>(createdAt),
+      'updatedAt': serializer.toJson<String>(updatedAt),
+      'completedAt': serializer.toJson<String?>(completedAt),
+      'syncedAt': serializer.toJson<String?>(syncedAt),
+    };
+  }
+
+  InspectionReportsData copyWith({
+    String? id,
+    String? reportType,
+    String? status,
+    Value<String?> propertyIdWasi = const Value.absent(),
+    Value<String?> propertyReference = const Value.absent(),
+    String? propertyLabel,
+    Value<String?> unitLabel = const Value.absent(),
+    String? generalNotes,
+    int? advisorId,
+    String? createdAt,
+    String? updatedAt,
+    Value<String?> completedAt = const Value.absent(),
+    Value<String?> syncedAt = const Value.absent(),
+  }) => InspectionReportsData(
+    id: id ?? this.id,
+    reportType: reportType ?? this.reportType,
+    status: status ?? this.status,
+    propertyIdWasi: propertyIdWasi.present
+        ? propertyIdWasi.value
+        : this.propertyIdWasi,
+    propertyReference: propertyReference.present
+        ? propertyReference.value
+        : this.propertyReference,
+    propertyLabel: propertyLabel ?? this.propertyLabel,
+    unitLabel: unitLabel.present ? unitLabel.value : this.unitLabel,
+    generalNotes: generalNotes ?? this.generalNotes,
+    advisorId: advisorId ?? this.advisorId,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    completedAt: completedAt.present ? completedAt.value : this.completedAt,
+    syncedAt: syncedAt.present ? syncedAt.value : this.syncedAt,
+  );
+  InspectionReportsData copyWithCompanion(InspectionReportsCompanion data) {
+    return InspectionReportsData(
+      id: data.id.present ? data.id.value : this.id,
+      reportType: data.reportType.present
+          ? data.reportType.value
+          : this.reportType,
+      status: data.status.present ? data.status.value : this.status,
+      propertyIdWasi: data.propertyIdWasi.present
+          ? data.propertyIdWasi.value
+          : this.propertyIdWasi,
+      propertyReference: data.propertyReference.present
+          ? data.propertyReference.value
+          : this.propertyReference,
+      propertyLabel: data.propertyLabel.present
+          ? data.propertyLabel.value
+          : this.propertyLabel,
+      unitLabel: data.unitLabel.present ? data.unitLabel.value : this.unitLabel,
+      generalNotes: data.generalNotes.present
+          ? data.generalNotes.value
+          : this.generalNotes,
+      advisorId: data.advisorId.present ? data.advisorId.value : this.advisorId,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      completedAt: data.completedAt.present
+          ? data.completedAt.value
+          : this.completedAt,
+      syncedAt: data.syncedAt.present ? data.syncedAt.value : this.syncedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InspectionReportsData(')
+          ..write('id: $id, ')
+          ..write('reportType: $reportType, ')
+          ..write('status: $status, ')
+          ..write('propertyIdWasi: $propertyIdWasi, ')
+          ..write('propertyReference: $propertyReference, ')
+          ..write('propertyLabel: $propertyLabel, ')
+          ..write('unitLabel: $unitLabel, ')
+          ..write('generalNotes: $generalNotes, ')
+          ..write('advisorId: $advisorId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('completedAt: $completedAt, ')
+          ..write('syncedAt: $syncedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    reportType,
+    status,
+    propertyIdWasi,
+    propertyReference,
+    propertyLabel,
+    unitLabel,
+    generalNotes,
+    advisorId,
+    createdAt,
+    updatedAt,
+    completedAt,
+    syncedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is InspectionReportsData &&
+          other.id == this.id &&
+          other.reportType == this.reportType &&
+          other.status == this.status &&
+          other.propertyIdWasi == this.propertyIdWasi &&
+          other.propertyReference == this.propertyReference &&
+          other.propertyLabel == this.propertyLabel &&
+          other.unitLabel == this.unitLabel &&
+          other.generalNotes == this.generalNotes &&
+          other.advisorId == this.advisorId &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.completedAt == this.completedAt &&
+          other.syncedAt == this.syncedAt);
+}
+
+class InspectionReportsCompanion
+    extends UpdateCompanion<InspectionReportsData> {
+  final Value<String> id;
+  final Value<String> reportType;
+  final Value<String> status;
+  final Value<String?> propertyIdWasi;
+  final Value<String?> propertyReference;
+  final Value<String> propertyLabel;
+  final Value<String?> unitLabel;
+  final Value<String> generalNotes;
+  final Value<int> advisorId;
+  final Value<String> createdAt;
+  final Value<String> updatedAt;
+  final Value<String?> completedAt;
+  final Value<String?> syncedAt;
+  final Value<int> rowid;
+  const InspectionReportsCompanion({
+    this.id = const Value.absent(),
+    this.reportType = const Value.absent(),
+    this.status = const Value.absent(),
+    this.propertyIdWasi = const Value.absent(),
+    this.propertyReference = const Value.absent(),
+    this.propertyLabel = const Value.absent(),
+    this.unitLabel = const Value.absent(),
+    this.generalNotes = const Value.absent(),
+    this.advisorId = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.completedAt = const Value.absent(),
+    this.syncedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  InspectionReportsCompanion.insert({
+    required String id,
+    this.reportType = const Value.absent(),
+    this.status = const Value.absent(),
+    this.propertyIdWasi = const Value.absent(),
+    this.propertyReference = const Value.absent(),
+    required String propertyLabel,
+    this.unitLabel = const Value.absent(),
+    this.generalNotes = const Value.absent(),
+    required int advisorId,
+    required String createdAt,
+    required String updatedAt,
+    this.completedAt = const Value.absent(),
+    this.syncedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       propertyLabel = Value(propertyLabel),
+       advisorId = Value(advisorId),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<InspectionReportsData> custom({
+    Expression<String>? id,
+    Expression<String>? reportType,
+    Expression<String>? status,
+    Expression<String>? propertyIdWasi,
+    Expression<String>? propertyReference,
+    Expression<String>? propertyLabel,
+    Expression<String>? unitLabel,
+    Expression<String>? generalNotes,
+    Expression<int>? advisorId,
+    Expression<String>? createdAt,
+    Expression<String>? updatedAt,
+    Expression<String>? completedAt,
+    Expression<String>? syncedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (reportType != null) 'report_type': reportType,
+      if (status != null) 'status': status,
+      if (propertyIdWasi != null) 'property_id_wasi': propertyIdWasi,
+      if (propertyReference != null) 'property_reference': propertyReference,
+      if (propertyLabel != null) 'property_label': propertyLabel,
+      if (unitLabel != null) 'unit_label': unitLabel,
+      if (generalNotes != null) 'general_notes': generalNotes,
+      if (advisorId != null) 'advisor_id': advisorId,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (completedAt != null) 'completed_at': completedAt,
+      if (syncedAt != null) 'synced_at': syncedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  InspectionReportsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? reportType,
+    Value<String>? status,
+    Value<String?>? propertyIdWasi,
+    Value<String?>? propertyReference,
+    Value<String>? propertyLabel,
+    Value<String?>? unitLabel,
+    Value<String>? generalNotes,
+    Value<int>? advisorId,
+    Value<String>? createdAt,
+    Value<String>? updatedAt,
+    Value<String?>? completedAt,
+    Value<String?>? syncedAt,
+    Value<int>? rowid,
+  }) {
+    return InspectionReportsCompanion(
+      id: id ?? this.id,
+      reportType: reportType ?? this.reportType,
+      status: status ?? this.status,
+      propertyIdWasi: propertyIdWasi ?? this.propertyIdWasi,
+      propertyReference: propertyReference ?? this.propertyReference,
+      propertyLabel: propertyLabel ?? this.propertyLabel,
+      unitLabel: unitLabel ?? this.unitLabel,
+      generalNotes: generalNotes ?? this.generalNotes,
+      advisorId: advisorId ?? this.advisorId,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      completedAt: completedAt ?? this.completedAt,
+      syncedAt: syncedAt ?? this.syncedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (reportType.present) {
+      map['report_type'] = Variable<String>(reportType.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (propertyIdWasi.present) {
+      map['property_id_wasi'] = Variable<String>(propertyIdWasi.value);
+    }
+    if (propertyReference.present) {
+      map['property_reference'] = Variable<String>(propertyReference.value);
+    }
+    if (propertyLabel.present) {
+      map['property_label'] = Variable<String>(propertyLabel.value);
+    }
+    if (unitLabel.present) {
+      map['unit_label'] = Variable<String>(unitLabel.value);
+    }
+    if (generalNotes.present) {
+      map['general_notes'] = Variable<String>(generalNotes.value);
+    }
+    if (advisorId.present) {
+      map['advisor_id'] = Variable<int>(advisorId.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<String>(updatedAt.value);
+    }
+    if (completedAt.present) {
+      map['completed_at'] = Variable<String>(completedAt.value);
+    }
+    if (syncedAt.present) {
+      map['synced_at'] = Variable<String>(syncedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InspectionReportsCompanion(')
+          ..write('id: $id, ')
+          ..write('reportType: $reportType, ')
+          ..write('status: $status, ')
+          ..write('propertyIdWasi: $propertyIdWasi, ')
+          ..write('propertyReference: $propertyReference, ')
+          ..write('propertyLabel: $propertyLabel, ')
+          ..write('unitLabel: $unitLabel, ')
+          ..write('generalNotes: $generalNotes, ')
+          ..write('advisorId: $advisorId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('completedAt: $completedAt, ')
+          ..write('syncedAt: $syncedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class InspectionAreas extends Table
+    with TableInfo<InspectionAreas, InspectionAreasData> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -266,8 +760,50 @@ class InspectionAreas extends Table with TableInfo {
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
-    throw UnsupportedError('TableInfo.map in schema verification code');
+  InspectionAreasData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return InspectionAreasData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      reportId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}report_id'],
+      )!,
+      areaType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}area_type'],
+      )!,
+      instanceNumber: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}instance_number'],
+      )!,
+      displayName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}display_name'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+      isRequired: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}is_required'],
+      )!,
+      notes: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}notes'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
   }
 
   @override
@@ -281,7 +817,346 @@ class InspectionAreas extends Table with TableInfo {
   bool get dontWriteConstraints => true;
 }
 
-class InspectionMedia extends Table with TableInfo {
+class InspectionAreasData extends DataClass
+    implements Insertable<InspectionAreasData> {
+  final String id;
+  final String reportId;
+  final String areaType;
+  final int instanceNumber;
+  final String displayName;
+  final int position;
+  final int isRequired;
+  final String notes;
+  final String createdAt;
+  final String updatedAt;
+  const InspectionAreasData({
+    required this.id,
+    required this.reportId,
+    required this.areaType,
+    required this.instanceNumber,
+    required this.displayName,
+    required this.position,
+    required this.isRequired,
+    required this.notes,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['report_id'] = Variable<String>(reportId);
+    map['area_type'] = Variable<String>(areaType);
+    map['instance_number'] = Variable<int>(instanceNumber);
+    map['display_name'] = Variable<String>(displayName);
+    map['position'] = Variable<int>(position);
+    map['is_required'] = Variable<int>(isRequired);
+    map['notes'] = Variable<String>(notes);
+    map['created_at'] = Variable<String>(createdAt);
+    map['updated_at'] = Variable<String>(updatedAt);
+    return map;
+  }
+
+  InspectionAreasCompanion toCompanion(bool nullToAbsent) {
+    return InspectionAreasCompanion(
+      id: Value(id),
+      reportId: Value(reportId),
+      areaType: Value(areaType),
+      instanceNumber: Value(instanceNumber),
+      displayName: Value(displayName),
+      position: Value(position),
+      isRequired: Value(isRequired),
+      notes: Value(notes),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory InspectionAreasData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return InspectionAreasData(
+      id: serializer.fromJson<String>(json['id']),
+      reportId: serializer.fromJson<String>(json['reportId']),
+      areaType: serializer.fromJson<String>(json['areaType']),
+      instanceNumber: serializer.fromJson<int>(json['instanceNumber']),
+      displayName: serializer.fromJson<String>(json['displayName']),
+      position: serializer.fromJson<int>(json['position']),
+      isRequired: serializer.fromJson<int>(json['isRequired']),
+      notes: serializer.fromJson<String>(json['notes']),
+      createdAt: serializer.fromJson<String>(json['createdAt']),
+      updatedAt: serializer.fromJson<String>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'reportId': serializer.toJson<String>(reportId),
+      'areaType': serializer.toJson<String>(areaType),
+      'instanceNumber': serializer.toJson<int>(instanceNumber),
+      'displayName': serializer.toJson<String>(displayName),
+      'position': serializer.toJson<int>(position),
+      'isRequired': serializer.toJson<int>(isRequired),
+      'notes': serializer.toJson<String>(notes),
+      'createdAt': serializer.toJson<String>(createdAt),
+      'updatedAt': serializer.toJson<String>(updatedAt),
+    };
+  }
+
+  InspectionAreasData copyWith({
+    String? id,
+    String? reportId,
+    String? areaType,
+    int? instanceNumber,
+    String? displayName,
+    int? position,
+    int? isRequired,
+    String? notes,
+    String? createdAt,
+    String? updatedAt,
+  }) => InspectionAreasData(
+    id: id ?? this.id,
+    reportId: reportId ?? this.reportId,
+    areaType: areaType ?? this.areaType,
+    instanceNumber: instanceNumber ?? this.instanceNumber,
+    displayName: displayName ?? this.displayName,
+    position: position ?? this.position,
+    isRequired: isRequired ?? this.isRequired,
+    notes: notes ?? this.notes,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  InspectionAreasData copyWithCompanion(InspectionAreasCompanion data) {
+    return InspectionAreasData(
+      id: data.id.present ? data.id.value : this.id,
+      reportId: data.reportId.present ? data.reportId.value : this.reportId,
+      areaType: data.areaType.present ? data.areaType.value : this.areaType,
+      instanceNumber: data.instanceNumber.present
+          ? data.instanceNumber.value
+          : this.instanceNumber,
+      displayName: data.displayName.present
+          ? data.displayName.value
+          : this.displayName,
+      position: data.position.present ? data.position.value : this.position,
+      isRequired: data.isRequired.present
+          ? data.isRequired.value
+          : this.isRequired,
+      notes: data.notes.present ? data.notes.value : this.notes,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InspectionAreasData(')
+          ..write('id: $id, ')
+          ..write('reportId: $reportId, ')
+          ..write('areaType: $areaType, ')
+          ..write('instanceNumber: $instanceNumber, ')
+          ..write('displayName: $displayName, ')
+          ..write('position: $position, ')
+          ..write('isRequired: $isRequired, ')
+          ..write('notes: $notes, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    reportId,
+    areaType,
+    instanceNumber,
+    displayName,
+    position,
+    isRequired,
+    notes,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is InspectionAreasData &&
+          other.id == this.id &&
+          other.reportId == this.reportId &&
+          other.areaType == this.areaType &&
+          other.instanceNumber == this.instanceNumber &&
+          other.displayName == this.displayName &&
+          other.position == this.position &&
+          other.isRequired == this.isRequired &&
+          other.notes == this.notes &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class InspectionAreasCompanion extends UpdateCompanion<InspectionAreasData> {
+  final Value<String> id;
+  final Value<String> reportId;
+  final Value<String> areaType;
+  final Value<int> instanceNumber;
+  final Value<String> displayName;
+  final Value<int> position;
+  final Value<int> isRequired;
+  final Value<String> notes;
+  final Value<String> createdAt;
+  final Value<String> updatedAt;
+  final Value<int> rowid;
+  const InspectionAreasCompanion({
+    this.id = const Value.absent(),
+    this.reportId = const Value.absent(),
+    this.areaType = const Value.absent(),
+    this.instanceNumber = const Value.absent(),
+    this.displayName = const Value.absent(),
+    this.position = const Value.absent(),
+    this.isRequired = const Value.absent(),
+    this.notes = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  InspectionAreasCompanion.insert({
+    required String id,
+    required String reportId,
+    required String areaType,
+    this.instanceNumber = const Value.absent(),
+    required String displayName,
+    required int position,
+    this.isRequired = const Value.absent(),
+    this.notes = const Value.absent(),
+    required String createdAt,
+    required String updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       reportId = Value(reportId),
+       areaType = Value(areaType),
+       displayName = Value(displayName),
+       position = Value(position),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<InspectionAreasData> custom({
+    Expression<String>? id,
+    Expression<String>? reportId,
+    Expression<String>? areaType,
+    Expression<int>? instanceNumber,
+    Expression<String>? displayName,
+    Expression<int>? position,
+    Expression<int>? isRequired,
+    Expression<String>? notes,
+    Expression<String>? createdAt,
+    Expression<String>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (reportId != null) 'report_id': reportId,
+      if (areaType != null) 'area_type': areaType,
+      if (instanceNumber != null) 'instance_number': instanceNumber,
+      if (displayName != null) 'display_name': displayName,
+      if (position != null) 'position': position,
+      if (isRequired != null) 'is_required': isRequired,
+      if (notes != null) 'notes': notes,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  InspectionAreasCompanion copyWith({
+    Value<String>? id,
+    Value<String>? reportId,
+    Value<String>? areaType,
+    Value<int>? instanceNumber,
+    Value<String>? displayName,
+    Value<int>? position,
+    Value<int>? isRequired,
+    Value<String>? notes,
+    Value<String>? createdAt,
+    Value<String>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return InspectionAreasCompanion(
+      id: id ?? this.id,
+      reportId: reportId ?? this.reportId,
+      areaType: areaType ?? this.areaType,
+      instanceNumber: instanceNumber ?? this.instanceNumber,
+      displayName: displayName ?? this.displayName,
+      position: position ?? this.position,
+      isRequired: isRequired ?? this.isRequired,
+      notes: notes ?? this.notes,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (reportId.present) {
+      map['report_id'] = Variable<String>(reportId.value);
+    }
+    if (areaType.present) {
+      map['area_type'] = Variable<String>(areaType.value);
+    }
+    if (instanceNumber.present) {
+      map['instance_number'] = Variable<int>(instanceNumber.value);
+    }
+    if (displayName.present) {
+      map['display_name'] = Variable<String>(displayName.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
+    if (isRequired.present) {
+      map['is_required'] = Variable<int>(isRequired.value);
+    }
+    if (notes.present) {
+      map['notes'] = Variable<String>(notes.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<String>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InspectionAreasCompanion(')
+          ..write('id: $id, ')
+          ..write('reportId: $reportId, ')
+          ..write('areaType: $areaType, ')
+          ..write('instanceNumber: $instanceNumber, ')
+          ..write('displayName: $displayName, ')
+          ..write('position: $position, ')
+          ..write('isRequired: $isRequired, ')
+          ..write('notes: $notes, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class InspectionMedia extends Table
+    with TableInfo<InspectionMedia, InspectionMediaData> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -528,8 +1403,110 @@ class InspectionMedia extends Table with TableInfo {
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
-    throw UnsupportedError('TableInfo.map in schema verification code');
+  InspectionMediaData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return InspectionMediaData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      reportId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}report_id'],
+      )!,
+      areaId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}area_id'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      localPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}local_path'],
+      )!,
+      mime: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mime'],
+      )!,
+      width: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}width'],
+      )!,
+      height: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}height'],
+      )!,
+      sizeBytes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}size_bytes'],
+      )!,
+      sha256: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sha256'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+      label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}label'],
+      ),
+      caption: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}caption'],
+      )!,
+      capturedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}captured_at'],
+      )!,
+      tzOffsetMinutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}tz_offset_minutes'],
+      )!,
+      latitude: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}latitude'],
+      ),
+      longitude: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}longitude'],
+      ),
+      accuracyM: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}accuracy_m'],
+      ),
+      uploadStatus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}upload_status'],
+      )!,
+      remoteKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_key'],
+      ),
+      uploadedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}uploaded_at'],
+      ),
+      attempts: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}attempts'],
+      )!,
+      lastError: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_error'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
   }
 
   @override
@@ -541,6 +1518,726 @@ class InspectionMedia extends Table with TableInfo {
   List<String> get customConstraints => const ['PRIMARY KEY(id)'];
   @override
   bool get dontWriteConstraints => true;
+}
+
+class InspectionMediaData extends DataClass
+    implements Insertable<InspectionMediaData> {
+  final String id;
+  final String reportId;
+  final String areaId;
+  final String kind;
+  final String localPath;
+  final String mime;
+  final int width;
+  final int height;
+  final int sizeBytes;
+  final String sha256;
+  final int position;
+  final String? label;
+  final String caption;
+  final String capturedAt;
+  final int tzOffsetMinutes;
+  final double? latitude;
+  final double? longitude;
+  final double? accuracyM;
+  final String uploadStatus;
+  final String? remoteKey;
+  final String? uploadedAt;
+  final int attempts;
+  final String? lastError;
+  final String createdAt;
+  final String updatedAt;
+  const InspectionMediaData({
+    required this.id,
+    required this.reportId,
+    required this.areaId,
+    required this.kind,
+    required this.localPath,
+    required this.mime,
+    required this.width,
+    required this.height,
+    required this.sizeBytes,
+    required this.sha256,
+    required this.position,
+    this.label,
+    required this.caption,
+    required this.capturedAt,
+    required this.tzOffsetMinutes,
+    this.latitude,
+    this.longitude,
+    this.accuracyM,
+    required this.uploadStatus,
+    this.remoteKey,
+    this.uploadedAt,
+    required this.attempts,
+    this.lastError,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['report_id'] = Variable<String>(reportId);
+    map['area_id'] = Variable<String>(areaId);
+    map['kind'] = Variable<String>(kind);
+    map['local_path'] = Variable<String>(localPath);
+    map['mime'] = Variable<String>(mime);
+    map['width'] = Variable<int>(width);
+    map['height'] = Variable<int>(height);
+    map['size_bytes'] = Variable<int>(sizeBytes);
+    map['sha256'] = Variable<String>(sha256);
+    map['position'] = Variable<int>(position);
+    if (!nullToAbsent || label != null) {
+      map['label'] = Variable<String>(label);
+    }
+    map['caption'] = Variable<String>(caption);
+    map['captured_at'] = Variable<String>(capturedAt);
+    map['tz_offset_minutes'] = Variable<int>(tzOffsetMinutes);
+    if (!nullToAbsent || latitude != null) {
+      map['latitude'] = Variable<double>(latitude);
+    }
+    if (!nullToAbsent || longitude != null) {
+      map['longitude'] = Variable<double>(longitude);
+    }
+    if (!nullToAbsent || accuracyM != null) {
+      map['accuracy_m'] = Variable<double>(accuracyM);
+    }
+    map['upload_status'] = Variable<String>(uploadStatus);
+    if (!nullToAbsent || remoteKey != null) {
+      map['remote_key'] = Variable<String>(remoteKey);
+    }
+    if (!nullToAbsent || uploadedAt != null) {
+      map['uploaded_at'] = Variable<String>(uploadedAt);
+    }
+    map['attempts'] = Variable<int>(attempts);
+    if (!nullToAbsent || lastError != null) {
+      map['last_error'] = Variable<String>(lastError);
+    }
+    map['created_at'] = Variable<String>(createdAt);
+    map['updated_at'] = Variable<String>(updatedAt);
+    return map;
+  }
+
+  InspectionMediaCompanion toCompanion(bool nullToAbsent) {
+    return InspectionMediaCompanion(
+      id: Value(id),
+      reportId: Value(reportId),
+      areaId: Value(areaId),
+      kind: Value(kind),
+      localPath: Value(localPath),
+      mime: Value(mime),
+      width: Value(width),
+      height: Value(height),
+      sizeBytes: Value(sizeBytes),
+      sha256: Value(sha256),
+      position: Value(position),
+      label: label == null && nullToAbsent
+          ? const Value.absent()
+          : Value(label),
+      caption: Value(caption),
+      capturedAt: Value(capturedAt),
+      tzOffsetMinutes: Value(tzOffsetMinutes),
+      latitude: latitude == null && nullToAbsent
+          ? const Value.absent()
+          : Value(latitude),
+      longitude: longitude == null && nullToAbsent
+          ? const Value.absent()
+          : Value(longitude),
+      accuracyM: accuracyM == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accuracyM),
+      uploadStatus: Value(uploadStatus),
+      remoteKey: remoteKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteKey),
+      uploadedAt: uploadedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(uploadedAt),
+      attempts: Value(attempts),
+      lastError: lastError == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastError),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory InspectionMediaData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return InspectionMediaData(
+      id: serializer.fromJson<String>(json['id']),
+      reportId: serializer.fromJson<String>(json['reportId']),
+      areaId: serializer.fromJson<String>(json['areaId']),
+      kind: serializer.fromJson<String>(json['kind']),
+      localPath: serializer.fromJson<String>(json['localPath']),
+      mime: serializer.fromJson<String>(json['mime']),
+      width: serializer.fromJson<int>(json['width']),
+      height: serializer.fromJson<int>(json['height']),
+      sizeBytes: serializer.fromJson<int>(json['sizeBytes']),
+      sha256: serializer.fromJson<String>(json['sha256']),
+      position: serializer.fromJson<int>(json['position']),
+      label: serializer.fromJson<String?>(json['label']),
+      caption: serializer.fromJson<String>(json['caption']),
+      capturedAt: serializer.fromJson<String>(json['capturedAt']),
+      tzOffsetMinutes: serializer.fromJson<int>(json['tzOffsetMinutes']),
+      latitude: serializer.fromJson<double?>(json['latitude']),
+      longitude: serializer.fromJson<double?>(json['longitude']),
+      accuracyM: serializer.fromJson<double?>(json['accuracyM']),
+      uploadStatus: serializer.fromJson<String>(json['uploadStatus']),
+      remoteKey: serializer.fromJson<String?>(json['remoteKey']),
+      uploadedAt: serializer.fromJson<String?>(json['uploadedAt']),
+      attempts: serializer.fromJson<int>(json['attempts']),
+      lastError: serializer.fromJson<String?>(json['lastError']),
+      createdAt: serializer.fromJson<String>(json['createdAt']),
+      updatedAt: serializer.fromJson<String>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'reportId': serializer.toJson<String>(reportId),
+      'areaId': serializer.toJson<String>(areaId),
+      'kind': serializer.toJson<String>(kind),
+      'localPath': serializer.toJson<String>(localPath),
+      'mime': serializer.toJson<String>(mime),
+      'width': serializer.toJson<int>(width),
+      'height': serializer.toJson<int>(height),
+      'sizeBytes': serializer.toJson<int>(sizeBytes),
+      'sha256': serializer.toJson<String>(sha256),
+      'position': serializer.toJson<int>(position),
+      'label': serializer.toJson<String?>(label),
+      'caption': serializer.toJson<String>(caption),
+      'capturedAt': serializer.toJson<String>(capturedAt),
+      'tzOffsetMinutes': serializer.toJson<int>(tzOffsetMinutes),
+      'latitude': serializer.toJson<double?>(latitude),
+      'longitude': serializer.toJson<double?>(longitude),
+      'accuracyM': serializer.toJson<double?>(accuracyM),
+      'uploadStatus': serializer.toJson<String>(uploadStatus),
+      'remoteKey': serializer.toJson<String?>(remoteKey),
+      'uploadedAt': serializer.toJson<String?>(uploadedAt),
+      'attempts': serializer.toJson<int>(attempts),
+      'lastError': serializer.toJson<String?>(lastError),
+      'createdAt': serializer.toJson<String>(createdAt),
+      'updatedAt': serializer.toJson<String>(updatedAt),
+    };
+  }
+
+  InspectionMediaData copyWith({
+    String? id,
+    String? reportId,
+    String? areaId,
+    String? kind,
+    String? localPath,
+    String? mime,
+    int? width,
+    int? height,
+    int? sizeBytes,
+    String? sha256,
+    int? position,
+    Value<String?> label = const Value.absent(),
+    String? caption,
+    String? capturedAt,
+    int? tzOffsetMinutes,
+    Value<double?> latitude = const Value.absent(),
+    Value<double?> longitude = const Value.absent(),
+    Value<double?> accuracyM = const Value.absent(),
+    String? uploadStatus,
+    Value<String?> remoteKey = const Value.absent(),
+    Value<String?> uploadedAt = const Value.absent(),
+    int? attempts,
+    Value<String?> lastError = const Value.absent(),
+    String? createdAt,
+    String? updatedAt,
+  }) => InspectionMediaData(
+    id: id ?? this.id,
+    reportId: reportId ?? this.reportId,
+    areaId: areaId ?? this.areaId,
+    kind: kind ?? this.kind,
+    localPath: localPath ?? this.localPath,
+    mime: mime ?? this.mime,
+    width: width ?? this.width,
+    height: height ?? this.height,
+    sizeBytes: sizeBytes ?? this.sizeBytes,
+    sha256: sha256 ?? this.sha256,
+    position: position ?? this.position,
+    label: label.present ? label.value : this.label,
+    caption: caption ?? this.caption,
+    capturedAt: capturedAt ?? this.capturedAt,
+    tzOffsetMinutes: tzOffsetMinutes ?? this.tzOffsetMinutes,
+    latitude: latitude.present ? latitude.value : this.latitude,
+    longitude: longitude.present ? longitude.value : this.longitude,
+    accuracyM: accuracyM.present ? accuracyM.value : this.accuracyM,
+    uploadStatus: uploadStatus ?? this.uploadStatus,
+    remoteKey: remoteKey.present ? remoteKey.value : this.remoteKey,
+    uploadedAt: uploadedAt.present ? uploadedAt.value : this.uploadedAt,
+    attempts: attempts ?? this.attempts,
+    lastError: lastError.present ? lastError.value : this.lastError,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  InspectionMediaData copyWithCompanion(InspectionMediaCompanion data) {
+    return InspectionMediaData(
+      id: data.id.present ? data.id.value : this.id,
+      reportId: data.reportId.present ? data.reportId.value : this.reportId,
+      areaId: data.areaId.present ? data.areaId.value : this.areaId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      localPath: data.localPath.present ? data.localPath.value : this.localPath,
+      mime: data.mime.present ? data.mime.value : this.mime,
+      width: data.width.present ? data.width.value : this.width,
+      height: data.height.present ? data.height.value : this.height,
+      sizeBytes: data.sizeBytes.present ? data.sizeBytes.value : this.sizeBytes,
+      sha256: data.sha256.present ? data.sha256.value : this.sha256,
+      position: data.position.present ? data.position.value : this.position,
+      label: data.label.present ? data.label.value : this.label,
+      caption: data.caption.present ? data.caption.value : this.caption,
+      capturedAt: data.capturedAt.present
+          ? data.capturedAt.value
+          : this.capturedAt,
+      tzOffsetMinutes: data.tzOffsetMinutes.present
+          ? data.tzOffsetMinutes.value
+          : this.tzOffsetMinutes,
+      latitude: data.latitude.present ? data.latitude.value : this.latitude,
+      longitude: data.longitude.present ? data.longitude.value : this.longitude,
+      accuracyM: data.accuracyM.present ? data.accuracyM.value : this.accuracyM,
+      uploadStatus: data.uploadStatus.present
+          ? data.uploadStatus.value
+          : this.uploadStatus,
+      remoteKey: data.remoteKey.present ? data.remoteKey.value : this.remoteKey,
+      uploadedAt: data.uploadedAt.present
+          ? data.uploadedAt.value
+          : this.uploadedAt,
+      attempts: data.attempts.present ? data.attempts.value : this.attempts,
+      lastError: data.lastError.present ? data.lastError.value : this.lastError,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InspectionMediaData(')
+          ..write('id: $id, ')
+          ..write('reportId: $reportId, ')
+          ..write('areaId: $areaId, ')
+          ..write('kind: $kind, ')
+          ..write('localPath: $localPath, ')
+          ..write('mime: $mime, ')
+          ..write('width: $width, ')
+          ..write('height: $height, ')
+          ..write('sizeBytes: $sizeBytes, ')
+          ..write('sha256: $sha256, ')
+          ..write('position: $position, ')
+          ..write('label: $label, ')
+          ..write('caption: $caption, ')
+          ..write('capturedAt: $capturedAt, ')
+          ..write('tzOffsetMinutes: $tzOffsetMinutes, ')
+          ..write('latitude: $latitude, ')
+          ..write('longitude: $longitude, ')
+          ..write('accuracyM: $accuracyM, ')
+          ..write('uploadStatus: $uploadStatus, ')
+          ..write('remoteKey: $remoteKey, ')
+          ..write('uploadedAt: $uploadedAt, ')
+          ..write('attempts: $attempts, ')
+          ..write('lastError: $lastError, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hashAll([
+    id,
+    reportId,
+    areaId,
+    kind,
+    localPath,
+    mime,
+    width,
+    height,
+    sizeBytes,
+    sha256,
+    position,
+    label,
+    caption,
+    capturedAt,
+    tzOffsetMinutes,
+    latitude,
+    longitude,
+    accuracyM,
+    uploadStatus,
+    remoteKey,
+    uploadedAt,
+    attempts,
+    lastError,
+    createdAt,
+    updatedAt,
+  ]);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is InspectionMediaData &&
+          other.id == this.id &&
+          other.reportId == this.reportId &&
+          other.areaId == this.areaId &&
+          other.kind == this.kind &&
+          other.localPath == this.localPath &&
+          other.mime == this.mime &&
+          other.width == this.width &&
+          other.height == this.height &&
+          other.sizeBytes == this.sizeBytes &&
+          other.sha256 == this.sha256 &&
+          other.position == this.position &&
+          other.label == this.label &&
+          other.caption == this.caption &&
+          other.capturedAt == this.capturedAt &&
+          other.tzOffsetMinutes == this.tzOffsetMinutes &&
+          other.latitude == this.latitude &&
+          other.longitude == this.longitude &&
+          other.accuracyM == this.accuracyM &&
+          other.uploadStatus == this.uploadStatus &&
+          other.remoteKey == this.remoteKey &&
+          other.uploadedAt == this.uploadedAt &&
+          other.attempts == this.attempts &&
+          other.lastError == this.lastError &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class InspectionMediaCompanion extends UpdateCompanion<InspectionMediaData> {
+  final Value<String> id;
+  final Value<String> reportId;
+  final Value<String> areaId;
+  final Value<String> kind;
+  final Value<String> localPath;
+  final Value<String> mime;
+  final Value<int> width;
+  final Value<int> height;
+  final Value<int> sizeBytes;
+  final Value<String> sha256;
+  final Value<int> position;
+  final Value<String?> label;
+  final Value<String> caption;
+  final Value<String> capturedAt;
+  final Value<int> tzOffsetMinutes;
+  final Value<double?> latitude;
+  final Value<double?> longitude;
+  final Value<double?> accuracyM;
+  final Value<String> uploadStatus;
+  final Value<String?> remoteKey;
+  final Value<String?> uploadedAt;
+  final Value<int> attempts;
+  final Value<String?> lastError;
+  final Value<String> createdAt;
+  final Value<String> updatedAt;
+  final Value<int> rowid;
+  const InspectionMediaCompanion({
+    this.id = const Value.absent(),
+    this.reportId = const Value.absent(),
+    this.areaId = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.localPath = const Value.absent(),
+    this.mime = const Value.absent(),
+    this.width = const Value.absent(),
+    this.height = const Value.absent(),
+    this.sizeBytes = const Value.absent(),
+    this.sha256 = const Value.absent(),
+    this.position = const Value.absent(),
+    this.label = const Value.absent(),
+    this.caption = const Value.absent(),
+    this.capturedAt = const Value.absent(),
+    this.tzOffsetMinutes = const Value.absent(),
+    this.latitude = const Value.absent(),
+    this.longitude = const Value.absent(),
+    this.accuracyM = const Value.absent(),
+    this.uploadStatus = const Value.absent(),
+    this.remoteKey = const Value.absent(),
+    this.uploadedAt = const Value.absent(),
+    this.attempts = const Value.absent(),
+    this.lastError = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  InspectionMediaCompanion.insert({
+    required String id,
+    required String reportId,
+    required String areaId,
+    this.kind = const Value.absent(),
+    required String localPath,
+    required String mime,
+    required int width,
+    required int height,
+    required int sizeBytes,
+    required String sha256,
+    required int position,
+    this.label = const Value.absent(),
+    this.caption = const Value.absent(),
+    required String capturedAt,
+    required int tzOffsetMinutes,
+    this.latitude = const Value.absent(),
+    this.longitude = const Value.absent(),
+    this.accuracyM = const Value.absent(),
+    this.uploadStatus = const Value.absent(),
+    this.remoteKey = const Value.absent(),
+    this.uploadedAt = const Value.absent(),
+    this.attempts = const Value.absent(),
+    this.lastError = const Value.absent(),
+    required String createdAt,
+    required String updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       reportId = Value(reportId),
+       areaId = Value(areaId),
+       localPath = Value(localPath),
+       mime = Value(mime),
+       width = Value(width),
+       height = Value(height),
+       sizeBytes = Value(sizeBytes),
+       sha256 = Value(sha256),
+       position = Value(position),
+       capturedAt = Value(capturedAt),
+       tzOffsetMinutes = Value(tzOffsetMinutes),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<InspectionMediaData> custom({
+    Expression<String>? id,
+    Expression<String>? reportId,
+    Expression<String>? areaId,
+    Expression<String>? kind,
+    Expression<String>? localPath,
+    Expression<String>? mime,
+    Expression<int>? width,
+    Expression<int>? height,
+    Expression<int>? sizeBytes,
+    Expression<String>? sha256,
+    Expression<int>? position,
+    Expression<String>? label,
+    Expression<String>? caption,
+    Expression<String>? capturedAt,
+    Expression<int>? tzOffsetMinutes,
+    Expression<double>? latitude,
+    Expression<double>? longitude,
+    Expression<double>? accuracyM,
+    Expression<String>? uploadStatus,
+    Expression<String>? remoteKey,
+    Expression<String>? uploadedAt,
+    Expression<int>? attempts,
+    Expression<String>? lastError,
+    Expression<String>? createdAt,
+    Expression<String>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (reportId != null) 'report_id': reportId,
+      if (areaId != null) 'area_id': areaId,
+      if (kind != null) 'kind': kind,
+      if (localPath != null) 'local_path': localPath,
+      if (mime != null) 'mime': mime,
+      if (width != null) 'width': width,
+      if (height != null) 'height': height,
+      if (sizeBytes != null) 'size_bytes': sizeBytes,
+      if (sha256 != null) 'sha256': sha256,
+      if (position != null) 'position': position,
+      if (label != null) 'label': label,
+      if (caption != null) 'caption': caption,
+      if (capturedAt != null) 'captured_at': capturedAt,
+      if (tzOffsetMinutes != null) 'tz_offset_minutes': tzOffsetMinutes,
+      if (latitude != null) 'latitude': latitude,
+      if (longitude != null) 'longitude': longitude,
+      if (accuracyM != null) 'accuracy_m': accuracyM,
+      if (uploadStatus != null) 'upload_status': uploadStatus,
+      if (remoteKey != null) 'remote_key': remoteKey,
+      if (uploadedAt != null) 'uploaded_at': uploadedAt,
+      if (attempts != null) 'attempts': attempts,
+      if (lastError != null) 'last_error': lastError,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  InspectionMediaCompanion copyWith({
+    Value<String>? id,
+    Value<String>? reportId,
+    Value<String>? areaId,
+    Value<String>? kind,
+    Value<String>? localPath,
+    Value<String>? mime,
+    Value<int>? width,
+    Value<int>? height,
+    Value<int>? sizeBytes,
+    Value<String>? sha256,
+    Value<int>? position,
+    Value<String?>? label,
+    Value<String>? caption,
+    Value<String>? capturedAt,
+    Value<int>? tzOffsetMinutes,
+    Value<double?>? latitude,
+    Value<double?>? longitude,
+    Value<double?>? accuracyM,
+    Value<String>? uploadStatus,
+    Value<String?>? remoteKey,
+    Value<String?>? uploadedAt,
+    Value<int>? attempts,
+    Value<String?>? lastError,
+    Value<String>? createdAt,
+    Value<String>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return InspectionMediaCompanion(
+      id: id ?? this.id,
+      reportId: reportId ?? this.reportId,
+      areaId: areaId ?? this.areaId,
+      kind: kind ?? this.kind,
+      localPath: localPath ?? this.localPath,
+      mime: mime ?? this.mime,
+      width: width ?? this.width,
+      height: height ?? this.height,
+      sizeBytes: sizeBytes ?? this.sizeBytes,
+      sha256: sha256 ?? this.sha256,
+      position: position ?? this.position,
+      label: label ?? this.label,
+      caption: caption ?? this.caption,
+      capturedAt: capturedAt ?? this.capturedAt,
+      tzOffsetMinutes: tzOffsetMinutes ?? this.tzOffsetMinutes,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+      accuracyM: accuracyM ?? this.accuracyM,
+      uploadStatus: uploadStatus ?? this.uploadStatus,
+      remoteKey: remoteKey ?? this.remoteKey,
+      uploadedAt: uploadedAt ?? this.uploadedAt,
+      attempts: attempts ?? this.attempts,
+      lastError: lastError ?? this.lastError,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (reportId.present) {
+      map['report_id'] = Variable<String>(reportId.value);
+    }
+    if (areaId.present) {
+      map['area_id'] = Variable<String>(areaId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (localPath.present) {
+      map['local_path'] = Variable<String>(localPath.value);
+    }
+    if (mime.present) {
+      map['mime'] = Variable<String>(mime.value);
+    }
+    if (width.present) {
+      map['width'] = Variable<int>(width.value);
+    }
+    if (height.present) {
+      map['height'] = Variable<int>(height.value);
+    }
+    if (sizeBytes.present) {
+      map['size_bytes'] = Variable<int>(sizeBytes.value);
+    }
+    if (sha256.present) {
+      map['sha256'] = Variable<String>(sha256.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
+    if (label.present) {
+      map['label'] = Variable<String>(label.value);
+    }
+    if (caption.present) {
+      map['caption'] = Variable<String>(caption.value);
+    }
+    if (capturedAt.present) {
+      map['captured_at'] = Variable<String>(capturedAt.value);
+    }
+    if (tzOffsetMinutes.present) {
+      map['tz_offset_minutes'] = Variable<int>(tzOffsetMinutes.value);
+    }
+    if (latitude.present) {
+      map['latitude'] = Variable<double>(latitude.value);
+    }
+    if (longitude.present) {
+      map['longitude'] = Variable<double>(longitude.value);
+    }
+    if (accuracyM.present) {
+      map['accuracy_m'] = Variable<double>(accuracyM.value);
+    }
+    if (uploadStatus.present) {
+      map['upload_status'] = Variable<String>(uploadStatus.value);
+    }
+    if (remoteKey.present) {
+      map['remote_key'] = Variable<String>(remoteKey.value);
+    }
+    if (uploadedAt.present) {
+      map['uploaded_at'] = Variable<String>(uploadedAt.value);
+    }
+    if (attempts.present) {
+      map['attempts'] = Variable<int>(attempts.value);
+    }
+    if (lastError.present) {
+      map['last_error'] = Variable<String>(lastError.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<String>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InspectionMediaCompanion(')
+          ..write('id: $id, ')
+          ..write('reportId: $reportId, ')
+          ..write('areaId: $areaId, ')
+          ..write('kind: $kind, ')
+          ..write('localPath: $localPath, ')
+          ..write('mime: $mime, ')
+          ..write('width: $width, ')
+          ..write('height: $height, ')
+          ..write('sizeBytes: $sizeBytes, ')
+          ..write('sha256: $sha256, ')
+          ..write('position: $position, ')
+          ..write('label: $label, ')
+          ..write('caption: $caption, ')
+          ..write('capturedAt: $capturedAt, ')
+          ..write('tzOffsetMinutes: $tzOffsetMinutes, ')
+          ..write('latitude: $latitude, ')
+          ..write('longitude: $longitude, ')
+          ..write('accuracyM: $accuracyM, ')
+          ..write('uploadStatus: $uploadStatus, ')
+          ..write('remoteKey: $remoteKey, ')
+          ..write('uploadedAt: $uploadedAt, ')
+          ..write('attempts: $attempts, ')
+          ..write('lastError: $lastError, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
 }
 
 class DatabaseAtV1 extends GeneratedDatabase {

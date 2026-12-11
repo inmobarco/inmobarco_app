@@ -90,6 +90,8 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
         _showMessage('No se pudo guardar una foto. Tómala de nuevo.');
       }
     });
+    // Borradores creados antes del checklist actual.
+    unawaited(_provider.ensureChecklist(widget.reportId));
     _provider.ensureReady().then((_) async {
       if (mounted) setState(() {});
       // Fotos que quedaron sin guardar si la app se cerró con la cámara

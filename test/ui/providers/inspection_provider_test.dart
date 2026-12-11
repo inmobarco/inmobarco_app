@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:inmobarco_app/core/constants/inspection_checklist.dart';
 import 'package:inmobarco_app/core/constants/inspection_constants.dart';
 import 'package:inmobarco_app/data/local/app_database.dart';
 import 'package:inmobarco_app/data/local/daos/inspection_dao.dart';
@@ -10,6 +11,7 @@ import 'package:inmobarco_app/domain/models/inspection_property.dart';
 import 'package:inmobarco_app/ui/providers/inspection_provider.dart';
 
 import '../../helpers/fake_inspection_media.dart';
+import '../../helpers/inspection_fill.dart';
 
 void main() {
   late AppDatabase db;
@@ -29,6 +31,7 @@ void main() {
     insertSeq = 0;
     reportId = await provider.createReport(
       advisorId: 7,
+      reportType: InspectionReportType.moveIn,
       property: const InspectionPropertySelection(label: 'Apto 101'),
     );
   });
@@ -68,12 +71,8 @@ void main() {
     ),
   );
 
-  /// Una foto en cada sección obligatoria, para poder finalizar.
-  Future<void> fillRequired() async {
-    for (final a in await dao.getAreas(reportId)) {
-      if (a.isRequired) await insertDirect(a.id);
-    }
-  }
+  /// Deja el inventario listo para finalizar.
+  Future<void> fillRequired() => fillChecklist(dao, reportId);
 
   /// Detiene la cola antes de comprimir hasta que se complete el gate.
   Completer<void> holdQueue() {
@@ -189,10 +188,9 @@ void main() {
     });
 
     test('complete waits for the queue before checking sections', () async {
+      final filled = await fillChecklist(dao, reportId);
       final gate = holdQueue();
-      for (final type in ['cocina', 'bano', 'sala']) {
-        await shoot(areaId: (await area(type)).id);
-      }
+      await shoot();
       final completing = provider.complete(reportId);
       gate.complete();
       await completing;
@@ -200,7 +198,10 @@ void main() {
         (await dao.getReport(reportId))!.status,
         InspectionStatus.completed,
       );
-      expect(await dao.countPhotos(reportId), 3);
+      final photos = await dao.getPhotos(reportId);
+      expect(photos, hasLength(filled.length + 1));
+      // Se guardó antes de finalizar: tiene su etiqueta guardada.
+      expect(photos.every((p) => p.media.label != null), isTrue);
     });
 
     test('deleteReport empties its queue and removes its folder', () async {
@@ -319,10 +320,12 @@ void main() {
       await provider.waitUntilSaved(reportId);
       final second = await provider.createReport(
         advisorId: 7,
+        reportType: InspectionReportType.moveIn,
         property: const InspectionPropertySelection(label: 'Casa'),
       );
       final other = await provider.createReport(
         advisorId: 99,
+        reportType: InspectionReportType.moveOut,
         property: const InspectionPropertySelection(label: 'De otro'),
       );
       media.reportDirs.addAll([second, other, 'ghost']);
@@ -412,25 +415,62 @@ void main() {
       expect((await dao.getArea(room))!.displayName, 'Alcoba');
     });
 
-    test('movePhoto changes the area of the photo', () async {
-      await shoot();
-      await provider.waitUntilSaved(reportId);
-      final mediaId = (await dao.getPhotos(reportId)).single.media.id;
-      await provider.movePhoto(mediaId, (await area('sala')).id);
-      expect((await dao.getPhotos(reportId)).single.label, 'sala_1');
-    });
-
-    test('complete fails naming the empty required areas', () async {
-      await shoot();
+    test('complete fails listing what is missing', () async {
+      await fillRequired();
+      final pisos = (await dao.getItems(
+        reportId,
+      )).firstWhere((i) => i.itemSlug == 'pisos');
+      await provider.setItemCondition(pisos.id, InspectionCondition.poor);
       try {
         await provider.complete(reportId);
         fail('should not complete');
       } on InspectionException catch (e) {
+        expect(e.error, InspectionError.incomplete);
         expect(
           InspectionProvider.describe(e),
-          'Falta al menos una foto en: Baño, Sala.',
+          'Falta para finalizar:\n'
+          'Cocina: 1 daño sin nota, 1 daño sin foto.',
         );
       }
+    });
+
+    test('checklist, access and meter changes reach the database', () async {
+      final sala = await area('sala');
+      final items = await dao.getItems(reportId);
+      final pisos = items.firstWhere(
+        (i) => i.areaId == sala.id && i.itemSlug == 'pisos',
+      );
+      await provider.setItemCondition(pisos.id, InspectionCondition.fair);
+      await provider.saveItemNotes(pisos.id, 'Rayado');
+      expect(await provider.markAllGood(sala.id), 6);
+      await provider.setReportType(reportId, InspectionReportType.moveOut);
+      await provider.saveContractNumber(reportId, 'c-77');
+      await provider.setAccessCount(reportId, InspectionAccessField.keys, 2);
+      await provider.saveAccessNotes(reportId, 'Buzón');
+      final meters = await dao.getMeters(reportId);
+      await provider.saveMeterNumber(meters[0].id, 'E-1');
+      await provider.saveMeterReading(meters[0].id, 10.5);
+      await provider.setMeterNotPresent(meters[2].id, true);
+
+      final snapshot = (await provider.watchSnapshot(reportId).first)!;
+      final saved = snapshot.items.firstWhere((i) => i.id == pisos.id);
+      expect(saved.condition, 'fair');
+      expect(saved.notes, 'Rayado');
+      expect(
+        snapshot.itemsOf(sala.id).where((i) => i.condition == 'good'),
+        hasLength(6),
+      );
+      expect(snapshot.report.reportType, 'move_out');
+      expect(snapshot.report.contractNumber, 'C-77');
+      expect(snapshot.report.keysCount, 2);
+      expect(snapshot.report.accessNotes, 'Buzón');
+      expect(snapshot.meters[0].meterNumber, 'E-1');
+      expect(snapshot.meters[0].reading, 10.5);
+      expect(snapshot.meters[2].notPresent, isTrue);
+      expect(
+        () => provider.saveMeterReading(meters[1].id, -1),
+        throwsArgumentError,
+      );
     });
 
     test('autosave on a completed report is silently discarded', () async {
@@ -441,6 +481,11 @@ void main() {
       final sala = await area('sala');
       await provider.saveAreaNotes(sala.id, 'late keystroke');
       expect((await dao.getArea(sala.id))!.notes, '');
+      final item = (await dao.getItems(reportId)).first;
+      await provider.saveItemNotes(item.id, 'late keystroke');
+      expect((await dao.getItems(reportId)).first.notes, '');
+      await provider.saveAccessNotes(reportId, 'late keystroke');
+      expect((await dao.getReport(reportId))!.accessNotes, '');
     });
   });
 }

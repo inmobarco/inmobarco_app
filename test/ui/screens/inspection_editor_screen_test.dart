@@ -48,6 +48,7 @@ void main() {
       tester,
       () => provider.createReport(
         advisorId: 7,
+        reportType: InspectionReportType.moveIn,
         property: const InspectionPropertySelection(label: 'Cra 43A #1-50'),
       ),
     );
@@ -90,7 +91,8 @@ void main() {
   }
 
   Future<void> pumpScreen(WidgetTester tester, Widget screen) async {
-    tester.view.physicalSize = const Size(1080, 2400);
+    // Alto de sobra: con General son cuatro secciones en la lista.
+    tester.view.physicalSize = const Size(1080, 4000);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -112,16 +114,17 @@ void main() {
     await settle(tester);
   }
 
-  testWidgets('a new inventory shows the three required sections', (
+  testWidgets('a new inventory shows the four required sections', (
     tester,
   ) async {
     await createReport(tester);
     await pumpEditor(tester);
 
+    expect(find.text('General'), findsOneWidget);
     expect(find.text('Cocina'), findsOneWidget);
     expect(find.text('Baño'), findsOneWidget);
     expect(find.text('Sala'), findsOneWidget);
-    expect(find.text('Falta foto'), findsNWidgets(3));
+    expect(find.text('Falta foto'), findsNWidgets(4));
     expect(
       find.text('0 / ${InspectionConstants.maxPhotosPerReport} fotos · 0 KB'),
       findsOneWidget,
@@ -145,7 +148,7 @@ void main() {
     await addPhoto(tester, (await area(tester, 'cocina')).id);
     await pumpEditor(tester);
 
-    expect(find.text('Falta foto'), findsNWidgets(2));
+    expect(find.text('Falta foto'), findsNWidgets(3));
     expect(find.text('1 foto'), findsOneWidget);
     expect(find.text('cocina_1'), findsOneWidget);
     expect(
@@ -188,7 +191,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Habitación'), findsNothing);
-    expect(await real(tester, () => dao.getAreas(reportId)), hasLength(3));
+    expect(await real(tester, () => dao.getAreas(reportId)), hasLength(4));
 
     await unmount(tester);
   });
@@ -197,7 +200,7 @@ void main() {
     await createReport(tester);
     await pumpEditor(tester);
 
-    await tester.tap(find.byTooltip('Opciones de la sección').at(2));
+    await tester.tap(find.byTooltip('Opciones de la sección').at(3));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cambiar nombre'));
     await tester.pumpAndSettle();
@@ -212,9 +215,7 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('finishing names the required sections without photos', (
-    tester,
-  ) async {
+  testWidgets('finishing lists what is missing', (tester) async {
     await createReport(tester);
     await addPhoto(tester, (await area(tester, 'cocina')).id);
     await pumpEditor(tester);
@@ -225,8 +226,9 @@ void main() {
     await settle(tester);
     await tester.pump();
 
+    expect(find.textContaining('Falta para finalizar:'), findsOneWidget);
     expect(
-      find.text('Falta al menos una foto en: Baño, Sala.'),
+      find.textContaining('Cocina: faltan 2 tomas guiadas'),
       findsOneWidget,
     );
     final report = await real(tester, () => dao.getReport(reportId));
@@ -265,10 +267,8 @@ void main() {
     expect((await area(tester, 'bano')).notes, 'Sin ducha');
   });
 
-  testWidgets('a stage 1 inventory opens with its General section', (
-    tester,
-  ) async {
-    reportId = 'legacy';
+  testWidgets('a draft without General gets it when opened', (tester) async {
+    reportId = 'old';
     await real(tester, () async {
       final t = DateTime.utc(2026, 12, 1);
       await db
@@ -278,6 +278,7 @@ void main() {
               id: reportId,
               propertyLabel: 'Apto viejo',
               advisorId: 7,
+              checklistVersion: const Value(0),
               createdAt: t,
               updatedAt: t,
             ),
@@ -286,10 +287,10 @@ void main() {
           .into(db.inspectionAreas)
           .insert(
             InspectionAreasCompanion.insert(
-              id: 'general',
+              id: 'cocina',
               reportId: reportId,
-              areaType: 'general',
-              displayName: 'General',
+              areaType: 'cocina',
+              displayName: 'Cocina',
               position: 1,
               isRequired: const Value(true),
               createdAt: t,
@@ -297,19 +298,20 @@ void main() {
             ),
           );
     });
-    await addPhoto(tester, 'general');
+    await addPhoto(tester, 'cocina');
     await pumpEditor(tester);
 
     expect(find.text('General'), findsOneWidget);
-    expect(find.text('foto_1'), findsOneWidget);
-    expect(find.text('Cocina'), findsNothing);
+    expect(find.text('cocina_1'), findsOneWidget);
+    final snapshot = await real(tester, () => dao.getSnapshot(reportId));
+    expect(snapshot!.report.checklistVersion, 1);
+    expect(snapshot.items, hasLength(12));
+    expect(snapshot.meters, hasLength(3));
 
     await unmount(tester);
   });
 
-  testWidgets('moves a photo to another section from its detail', (
-    tester,
-  ) async {
+  testWidgets('the photo detail no longer offers moving it', (tester) async {
     await createReport(tester);
     final mediaId = await addPhoto(tester, (await area(tester, 'cocina')).id);
     await pumpScreen(
@@ -318,18 +320,8 @@ void main() {
     );
 
     expect(find.text('cocina_1'), findsOneWidget); // Título.
-    await tester.tap(find.byTooltip('Mover a otra sección'));
-    await tester.pumpAndSettle();
-    // La sección actual no se ofrece.
-    expect(find.widgetWithText(ListTile, 'Cocina'), findsNothing);
-    await tester.tap(find.widgetWithText(ListTile, 'Sala'));
-    await settle(tester);
-    await tester.pumpAndSettle();
-
-    expect(find.text('Foto movida a Sala'), findsOneWidget);
-    expect(find.text('sala_1'), findsOneWidget);
-    final photo = (await real(tester, () => dao.getPhotos(reportId))).single;
-    expect(photo.area.areaType, 'sala');
+    expect(find.byTooltip('Mover a otra sección'), findsNothing);
+    expect(find.byTooltip('Eliminar foto'), findsOneWidget);
 
     await unmount(tester);
   });

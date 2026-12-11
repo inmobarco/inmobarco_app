@@ -1,9 +1,11 @@
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNull;
 import 'package:drift_dev/api/migrations_native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inmobarco_app/data/local/app_database.dart';
 
 import 'generated/schema.dart';
+import 'generated/schema_v1.dart' as v1;
+import 'generated/schema_v2.dart' as v2;
 
 /// Pruebas de migración contra los esquemas guardados en `drift_schemas/`.
 ///
@@ -20,10 +22,12 @@ void main() {
     verifier = SchemaVerifier(GeneratedHelper());
   });
 
-  test('a fresh install matches the saved v1 schema', () async {
-    final schema = await verifier.schemaAt(1);
+  test('the current schema is the last saved one', () async {
+    final latest = GeneratedHelper.versions.last;
+    final schema = await verifier.schemaAt(latest);
     final db = AppDatabase(schema.newConnection());
-    await verifier.migrateAndValidate(db, 1);
+    expect(db.schemaVersion, latest);
+    await verifier.migrateAndValidate(db, latest);
     await db.close();
   });
 
@@ -34,5 +38,97 @@ void main() {
       await verifier.migrateAndValidate(db, db.schemaVersion);
       await db.close();
     }
+  });
+
+  test('v1 → v2 keeps reports, areas and photos', () async {
+    const stamp = '2026-12-01T15:00:00.000Z';
+    await verifier.testWithDataIntegrity(
+      oldVersion: 1,
+      newVersion: 2,
+      createOld: v1.DatabaseAtV1.new,
+      createNew: v2.DatabaseAtV2.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, db) {
+        batch.insert(
+          db.inspectionReports,
+          v1.InspectionReportsCompanion.insert(
+            id: 'r1',
+            propertyLabel: 'Apto 101',
+            advisorId: 7,
+            createdAt: stamp,
+            updatedAt: stamp,
+          ),
+        );
+        batch.insert(
+          db.inspectionReports,
+          v1.InspectionReportsCompanion.insert(
+            id: 'r2',
+            status: const Value('completed'),
+            propertyLabel: 'Casa 5',
+            advisorId: 7,
+            createdAt: stamp,
+            updatedAt: stamp,
+            completedAt: const Value(stamp),
+          ),
+        );
+        batch.insert(
+          db.inspectionAreas,
+          v1.InspectionAreasCompanion.insert(
+            id: 'a1',
+            reportId: 'r1',
+            areaType: 'cocina',
+            displayName: 'Cocina',
+            position: 1,
+            createdAt: stamp,
+            updatedAt: stamp,
+          ),
+        );
+        batch.insert(
+          db.inspectionMedia,
+          v1.InspectionMediaCompanion.insert(
+            id: 'm1',
+            reportId: 'r1',
+            areaId: 'a1',
+            localPath: 'inspections/r1/m1.jpg',
+            mime: 'image/jpeg',
+            width: 2048,
+            height: 1536,
+            sizeBytes: 400000,
+            sha256: 'ab' * 32,
+            position: 1,
+            caption: const Value('Mesón'),
+            capturedAt: stamp,
+            tzOffsetMinutes: -300,
+            createdAt: stamp,
+            updatedAt: stamp,
+          ),
+        );
+      },
+      validateItems: (db) async {
+        final reports = await (db.select(
+          db.inspectionReports,
+        )..orderBy([(r) => OrderingTerm.asc(r.id)])).get();
+        expect(reports.map((r) => r.id), ['r1', 'r2']);
+        expect(reports.map((r) => r.status), ['draft', 'completed']);
+        for (final r in reports) {
+          expect(r.checklistVersion, 1);
+          expect(r.keysCount, isNull);
+          expect(r.accessNotes, '');
+          expect(r.contractNumber, isNull);
+        }
+
+        final media = await db.select(db.inspectionMedia).getSingle();
+        expect(media.id, 'm1');
+        expect(media.areaId, 'a1');
+        expect(media.caption, 'Mesón');
+        expect(media.sizeBytes, 400000);
+        expect(media.itemId, isNull);
+        expect(media.meterId, isNull);
+        expect(media.shotSlot, isNull);
+
+        expect(await db.select(db.inspectionItems).get(), isEmpty);
+        expect(await db.select(db.inspectionMeters).get(), isEmpty);
+      },
+    );
   });
 }

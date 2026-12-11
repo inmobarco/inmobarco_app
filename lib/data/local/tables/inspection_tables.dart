@@ -1,18 +1,19 @@
 import 'package:drift/drift.dart';
 
-/// Tablas del inventario de inmuebles (esquema v1).
+/// Tablas del inventario de inmuebles (esquema v2: checklist por sección).
 ///
 /// Todas las fechas se guardan en UTC. Los ids son UUID v4 generados en el
 /// teléfono, para que la sincronización futura no tenga que reasignarlos.
 /// Las columnas de sincronización (`synced_at`, `upload_status`, `remote_key`…)
-/// existen desde la v1 pero no se usan todavía.
+/// existen desde la v1 pero no se usan todavía. Nombres y reglas siguen
+/// `docs/inspections/api_sincronizacion.md`.
 
 @DataClassName('InspectionReport')
 @TableIndex(name: 'idx_inspection_reports_advisor', columns: {#advisorId})
 class InspectionReports extends Table {
   TextColumn get id => text()();
 
-  /// `move_in`; más adelante `move_out` y `periodic`.
+  /// `InspectionReportType`: lo elige el asesor al crear el inventario.
   TextColumn get reportType => text().withDefault(const Constant('move_in'))();
 
   /// `draft` / `completed`.
@@ -35,6 +36,21 @@ class InspectionReports extends Table {
   DateTimeColumn get updatedAt => dateTime()();
   DateTimeColumn get completedAt => dateTime().nullable()();
   DateTimeColumn get syncedAt => dateTime().nullable()();
+
+  // Columnas de la v2 (al final, como quedan tras ALTER TABLE ADD COLUMN).
+
+  /// Número del contrato de arrendamiento, en mayúsculas.
+  TextColumn get contractNumber => text().nullable()();
+
+  /// Versión del catálogo de `inspection_checklist.dart` con la que se hizo.
+  IntColumn get checklistVersion => integer().withDefault(const Constant(1))();
+
+  /// Llaves, controles remotos y tarjetas o tags entregados. Null hasta que
+  /// el asesor los diligencia; 0 es un valor válido.
+  IntColumn get keysCount => integer().nullable()();
+  IntColumn get remotesCount => integer().nullable()();
+  IntColumn get cardsCount => integer().nullable()();
+  TextColumn get accessNotes => text().withDefault(const Constant(''))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -61,6 +77,66 @@ class InspectionAreas extends Table {
 
   @override
   Set<Column> get primaryKey => {id};
+}
+
+/// Un elemento del checklist de una sección. Se crean todos, sin estado,
+/// al crear la sección.
+@DataClassName('InspectionItem')
+@TableIndex(name: 'idx_inspection_items_report', columns: {#reportId})
+class InspectionItems extends Table {
+  TextColumn get id => text()();
+  TextColumn get reportId =>
+      text().references(InspectionReports, #id, onDelete: KeyAction.cascade)();
+  TextColumn get areaId =>
+      text().references(InspectionAreas, #id, onDelete: KeyAction.cascade)();
+
+  /// Slug del catálogo (`InspectionChecklist`).
+  TextColumn get itemSlug => text()();
+  IntColumn get position => integer()();
+
+  /// `InspectionCondition`; null = sin revisar.
+  TextColumn get condition => text().nullable()();
+
+  /// Obligatoria en Regular y Malo.
+  TextColumn get notes => text().withDefault(const Constant(''))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+    {areaId, itemSlug},
+  ];
+}
+
+/// Contador de un servicio. Cada inventario tiene uno por servicio.
+@DataClassName('InspectionMeter')
+class InspectionMeters extends Table {
+  TextColumn get id => text()();
+  TextColumn get reportId =>
+      text().references(InspectionReports, #id, onDelete: KeyAction.cascade)();
+
+  /// `InspectionMeterService`.
+  TextColumn get service => text()();
+  TextColumn get meterNumber => text().nullable()();
+
+  /// Obligatoria salvo [notPresent].
+  RealColumn get reading => real().nullable()();
+
+  /// "No tiene": solo el gas.
+  BoolColumn get notPresent => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+    {reportId, service},
+  ];
 }
 
 @DataClassName('InspectionMedia')
@@ -107,9 +183,39 @@ class InspectionMediaItems extends Table {
   DateTimeColumn get uploadedAt => dateTime().nullable()();
   IntColumn get attempts => integer().withDefault(const Constant(0))();
   TextColumn get lastError => text().nullable()();
+
+  /// Elemento de la misma sección que la foto respalda (Regular o Malo).
+  TextColumn get itemId => text().nullable().references(
+    InspectionItems,
+    #id,
+    onDelete: KeyAction.setNull,
+  )();
+
+  /// Contador que muestra la foto. La foto va en la sección `general`.
+  TextColumn get meterId => text().nullable().references(
+    InspectionMeters,
+    #id,
+    onDelete: KeyAction.setNull,
+  )();
+
+  /// `InspectionShotSlot`: toma guiada de la sección.
+  TextColumn get shotSlot => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
 
   @override
   Set<Column> get primaryKey => {id};
+
+  /// Una toma guiada por sección (SQLite admite varios null).
+  @override
+  List<Set<Column>> get uniqueKeys => [
+    {areaId, shotSlot},
+  ];
+
+  /// Una foto se liga a lo sumo a un elemento, un contador o una toma.
+  @override
+  List<String> get customConstraints => [
+    'CHECK ((item_id IS NOT NULL) + (meter_id IS NOT NULL) + '
+        '(shot_slot IS NOT NULL) <= 1)',
+  ];
 }

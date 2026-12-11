@@ -12,6 +12,7 @@ import '../../data/local/daos/inspection_dao.dart';
 import '../providers/auth_provider.dart';
 import '../providers/inspection_provider.dart';
 import '../widgets/inspection_property_picker.dart';
+import '../widgets/inspection_report_type_picker.dart';
 import 'inspection_editor_screen.dart';
 
 /// Inventarios del asesor, guardados en el teléfono, con lo que ocupa cada
@@ -91,10 +92,13 @@ class _InspectionsScreenState extends State<InspectionsScreen> {
       return;
     }
     if (!mounted) return;
+    final reportType = await pickInspectionReportType(context);
+    if (reportType == null || !mounted) return;
     final property = await pickInspectionProperty(context);
     if (property == null || !mounted) return;
     final reportId = await context.read<InspectionProvider>().createReport(
       advisorId: advisorId,
+      reportType: reportType,
       property: property,
     );
     if (!mounted) return;

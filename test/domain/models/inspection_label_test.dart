@@ -42,10 +42,10 @@ void main() {
   });
 
   group('catalog', () {
-    test('new reports start with Cocina, Baño and Sala', () {
+    test('new reports start with General, Cocina, Baño and Sala', () {
       expect(
         [for (final s in InspectionAreaCatalog.requiredSections) s.slug],
-        ['cocina', 'bano', 'sala'],
+        ['general', 'cocina', 'bano', 'sala'],
       );
     });
 

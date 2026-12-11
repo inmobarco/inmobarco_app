@@ -152,6 +152,74 @@ class $InspectionReportsTable extends InspectionReports
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _contractNumberMeta = const VerificationMeta(
+    'contractNumber',
+  );
+  @override
+  late final GeneratedColumn<String> contractNumber = GeneratedColumn<String>(
+    'contract_number',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _checklistVersionMeta = const VerificationMeta(
+    'checklistVersion',
+  );
+  @override
+  late final GeneratedColumn<int> checklistVersion = GeneratedColumn<int>(
+    'checklist_version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _keysCountMeta = const VerificationMeta(
+    'keysCount',
+  );
+  @override
+  late final GeneratedColumn<int> keysCount = GeneratedColumn<int>(
+    'keys_count',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _remotesCountMeta = const VerificationMeta(
+    'remotesCount',
+  );
+  @override
+  late final GeneratedColumn<int> remotesCount = GeneratedColumn<int>(
+    'remotes_count',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _cardsCountMeta = const VerificationMeta(
+    'cardsCount',
+  );
+  @override
+  late final GeneratedColumn<int> cardsCount = GeneratedColumn<int>(
+    'cards_count',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _accessNotesMeta = const VerificationMeta(
+    'accessNotes',
+  );
+  @override
+  late final GeneratedColumn<String> accessNotes = GeneratedColumn<String>(
+    'access_notes',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -167,6 +235,12 @@ class $InspectionReportsTable extends InspectionReports
     updatedAt,
     completedAt,
     syncedAt,
+    contractNumber,
+    checklistVersion,
+    keysCount,
+    remotesCount,
+    cardsCount,
+    accessNotes,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -280,6 +354,54 @@ class $InspectionReportsTable extends InspectionReports
         syncedAt.isAcceptableOrUnknown(data['synced_at']!, _syncedAtMeta),
       );
     }
+    if (data.containsKey('contract_number')) {
+      context.handle(
+        _contractNumberMeta,
+        contractNumber.isAcceptableOrUnknown(
+          data['contract_number']!,
+          _contractNumberMeta,
+        ),
+      );
+    }
+    if (data.containsKey('checklist_version')) {
+      context.handle(
+        _checklistVersionMeta,
+        checklistVersion.isAcceptableOrUnknown(
+          data['checklist_version']!,
+          _checklistVersionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('keys_count')) {
+      context.handle(
+        _keysCountMeta,
+        keysCount.isAcceptableOrUnknown(data['keys_count']!, _keysCountMeta),
+      );
+    }
+    if (data.containsKey('remotes_count')) {
+      context.handle(
+        _remotesCountMeta,
+        remotesCount.isAcceptableOrUnknown(
+          data['remotes_count']!,
+          _remotesCountMeta,
+        ),
+      );
+    }
+    if (data.containsKey('cards_count')) {
+      context.handle(
+        _cardsCountMeta,
+        cardsCount.isAcceptableOrUnknown(data['cards_count']!, _cardsCountMeta),
+      );
+    }
+    if (data.containsKey('access_notes')) {
+      context.handle(
+        _accessNotesMeta,
+        accessNotes.isAcceptableOrUnknown(
+          data['access_notes']!,
+          _accessNotesMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -341,6 +463,30 @@ class $InspectionReportsTable extends InspectionReports
         DriftSqlType.dateTime,
         data['${effectivePrefix}synced_at'],
       ),
+      contractNumber: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}contract_number'],
+      ),
+      checklistVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}checklist_version'],
+      )!,
+      keysCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}keys_count'],
+      ),
+      remotesCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}remotes_count'],
+      ),
+      cardsCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}cards_count'],
+      ),
+      accessNotes: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}access_notes'],
+      )!,
     );
   }
 
@@ -354,7 +500,7 @@ class InspectionReport extends DataClass
     implements Insertable<InspectionReport> {
   final String id;
 
-  /// `move_in`; más adelante `move_out` y `periodic`.
+  /// `InspectionReportType`: lo elige el asesor al crear el inventario.
   final String reportType;
 
   /// `draft` / `completed`.
@@ -377,6 +523,19 @@ class InspectionReport extends DataClass
   final DateTime updatedAt;
   final DateTime? completedAt;
   final DateTime? syncedAt;
+
+  /// Número del contrato de arrendamiento, en mayúsculas.
+  final String? contractNumber;
+
+  /// Versión del catálogo de `inspection_checklist.dart` con la que se hizo.
+  final int checklistVersion;
+
+  /// Llaves, controles remotos y tarjetas o tags entregados. Null hasta que
+  /// el asesor los diligencia; 0 es un valor válido.
+  final int? keysCount;
+  final int? remotesCount;
+  final int? cardsCount;
+  final String accessNotes;
   const InspectionReport({
     required this.id,
     required this.reportType,
@@ -391,6 +550,12 @@ class InspectionReport extends DataClass
     required this.updatedAt,
     this.completedAt,
     this.syncedAt,
+    this.contractNumber,
+    required this.checklistVersion,
+    this.keysCount,
+    this.remotesCount,
+    this.cardsCount,
+    required this.accessNotes,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -418,6 +583,20 @@ class InspectionReport extends DataClass
     if (!nullToAbsent || syncedAt != null) {
       map['synced_at'] = Variable<DateTime>(syncedAt);
     }
+    if (!nullToAbsent || contractNumber != null) {
+      map['contract_number'] = Variable<String>(contractNumber);
+    }
+    map['checklist_version'] = Variable<int>(checklistVersion);
+    if (!nullToAbsent || keysCount != null) {
+      map['keys_count'] = Variable<int>(keysCount);
+    }
+    if (!nullToAbsent || remotesCount != null) {
+      map['remotes_count'] = Variable<int>(remotesCount);
+    }
+    if (!nullToAbsent || cardsCount != null) {
+      map['cards_count'] = Variable<int>(cardsCount);
+    }
+    map['access_notes'] = Variable<String>(accessNotes);
     return map;
   }
 
@@ -446,6 +625,20 @@ class InspectionReport extends DataClass
       syncedAt: syncedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(syncedAt),
+      contractNumber: contractNumber == null && nullToAbsent
+          ? const Value.absent()
+          : Value(contractNumber),
+      checklistVersion: Value(checklistVersion),
+      keysCount: keysCount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(keysCount),
+      remotesCount: remotesCount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remotesCount),
+      cardsCount: cardsCount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cardsCount),
+      accessNotes: Value(accessNotes),
     );
   }
 
@@ -470,6 +663,12 @@ class InspectionReport extends DataClass
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       completedAt: serializer.fromJson<DateTime?>(json['completedAt']),
       syncedAt: serializer.fromJson<DateTime?>(json['syncedAt']),
+      contractNumber: serializer.fromJson<String?>(json['contractNumber']),
+      checklistVersion: serializer.fromJson<int>(json['checklistVersion']),
+      keysCount: serializer.fromJson<int?>(json['keysCount']),
+      remotesCount: serializer.fromJson<int?>(json['remotesCount']),
+      cardsCount: serializer.fromJson<int?>(json['cardsCount']),
+      accessNotes: serializer.fromJson<String>(json['accessNotes']),
     );
   }
   @override
@@ -489,6 +688,12 @@ class InspectionReport extends DataClass
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'completedAt': serializer.toJson<DateTime?>(completedAt),
       'syncedAt': serializer.toJson<DateTime?>(syncedAt),
+      'contractNumber': serializer.toJson<String?>(contractNumber),
+      'checklistVersion': serializer.toJson<int>(checklistVersion),
+      'keysCount': serializer.toJson<int?>(keysCount),
+      'remotesCount': serializer.toJson<int?>(remotesCount),
+      'cardsCount': serializer.toJson<int?>(cardsCount),
+      'accessNotes': serializer.toJson<String>(accessNotes),
     };
   }
 
@@ -506,6 +711,12 @@ class InspectionReport extends DataClass
     DateTime? updatedAt,
     Value<DateTime?> completedAt = const Value.absent(),
     Value<DateTime?> syncedAt = const Value.absent(),
+    Value<String?> contractNumber = const Value.absent(),
+    int? checklistVersion,
+    Value<int?> keysCount = const Value.absent(),
+    Value<int?> remotesCount = const Value.absent(),
+    Value<int?> cardsCount = const Value.absent(),
+    String? accessNotes,
   }) => InspectionReport(
     id: id ?? this.id,
     reportType: reportType ?? this.reportType,
@@ -524,6 +735,14 @@ class InspectionReport extends DataClass
     updatedAt: updatedAt ?? this.updatedAt,
     completedAt: completedAt.present ? completedAt.value : this.completedAt,
     syncedAt: syncedAt.present ? syncedAt.value : this.syncedAt,
+    contractNumber: contractNumber.present
+        ? contractNumber.value
+        : this.contractNumber,
+    checklistVersion: checklistVersion ?? this.checklistVersion,
+    keysCount: keysCount.present ? keysCount.value : this.keysCount,
+    remotesCount: remotesCount.present ? remotesCount.value : this.remotesCount,
+    cardsCount: cardsCount.present ? cardsCount.value : this.cardsCount,
+    accessNotes: accessNotes ?? this.accessNotes,
   );
   InspectionReport copyWithCompanion(InspectionReportsCompanion data) {
     return InspectionReport(
@@ -552,6 +771,22 @@ class InspectionReport extends DataClass
           ? data.completedAt.value
           : this.completedAt,
       syncedAt: data.syncedAt.present ? data.syncedAt.value : this.syncedAt,
+      contractNumber: data.contractNumber.present
+          ? data.contractNumber.value
+          : this.contractNumber,
+      checklistVersion: data.checklistVersion.present
+          ? data.checklistVersion.value
+          : this.checklistVersion,
+      keysCount: data.keysCount.present ? data.keysCount.value : this.keysCount,
+      remotesCount: data.remotesCount.present
+          ? data.remotesCount.value
+          : this.remotesCount,
+      cardsCount: data.cardsCount.present
+          ? data.cardsCount.value
+          : this.cardsCount,
+      accessNotes: data.accessNotes.present
+          ? data.accessNotes.value
+          : this.accessNotes,
     );
   }
 
@@ -570,7 +805,13 @@ class InspectionReport extends DataClass
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('completedAt: $completedAt, ')
-          ..write('syncedAt: $syncedAt')
+          ..write('syncedAt: $syncedAt, ')
+          ..write('contractNumber: $contractNumber, ')
+          ..write('checklistVersion: $checklistVersion, ')
+          ..write('keysCount: $keysCount, ')
+          ..write('remotesCount: $remotesCount, ')
+          ..write('cardsCount: $cardsCount, ')
+          ..write('accessNotes: $accessNotes')
           ..write(')'))
         .toString();
   }
@@ -590,6 +831,12 @@ class InspectionReport extends DataClass
     updatedAt,
     completedAt,
     syncedAt,
+    contractNumber,
+    checklistVersion,
+    keysCount,
+    remotesCount,
+    cardsCount,
+    accessNotes,
   );
   @override
   bool operator ==(Object other) =>
@@ -607,7 +854,13 @@ class InspectionReport extends DataClass
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.completedAt == this.completedAt &&
-          other.syncedAt == this.syncedAt);
+          other.syncedAt == this.syncedAt &&
+          other.contractNumber == this.contractNumber &&
+          other.checklistVersion == this.checklistVersion &&
+          other.keysCount == this.keysCount &&
+          other.remotesCount == this.remotesCount &&
+          other.cardsCount == this.cardsCount &&
+          other.accessNotes == this.accessNotes);
 }
 
 class InspectionReportsCompanion extends UpdateCompanion<InspectionReport> {
@@ -624,6 +877,12 @@ class InspectionReportsCompanion extends UpdateCompanion<InspectionReport> {
   final Value<DateTime> updatedAt;
   final Value<DateTime?> completedAt;
   final Value<DateTime?> syncedAt;
+  final Value<String?> contractNumber;
+  final Value<int> checklistVersion;
+  final Value<int?> keysCount;
+  final Value<int?> remotesCount;
+  final Value<int?> cardsCount;
+  final Value<String> accessNotes;
   final Value<int> rowid;
   const InspectionReportsCompanion({
     this.id = const Value.absent(),
@@ -639,6 +898,12 @@ class InspectionReportsCompanion extends UpdateCompanion<InspectionReport> {
     this.updatedAt = const Value.absent(),
     this.completedAt = const Value.absent(),
     this.syncedAt = const Value.absent(),
+    this.contractNumber = const Value.absent(),
+    this.checklistVersion = const Value.absent(),
+    this.keysCount = const Value.absent(),
+    this.remotesCount = const Value.absent(),
+    this.cardsCount = const Value.absent(),
+    this.accessNotes = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   InspectionReportsCompanion.insert({
@@ -655,6 +920,12 @@ class InspectionReportsCompanion extends UpdateCompanion<InspectionReport> {
     required DateTime updatedAt,
     this.completedAt = const Value.absent(),
     this.syncedAt = const Value.absent(),
+    this.contractNumber = const Value.absent(),
+    this.checklistVersion = const Value.absent(),
+    this.keysCount = const Value.absent(),
+    this.remotesCount = const Value.absent(),
+    this.cardsCount = const Value.absent(),
+    this.accessNotes = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        propertyLabel = Value(propertyLabel),
@@ -675,6 +946,12 @@ class InspectionReportsCompanion extends UpdateCompanion<InspectionReport> {
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? completedAt,
     Expression<DateTime>? syncedAt,
+    Expression<String>? contractNumber,
+    Expression<int>? checklistVersion,
+    Expression<int>? keysCount,
+    Expression<int>? remotesCount,
+    Expression<int>? cardsCount,
+    Expression<String>? accessNotes,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -691,6 +968,12 @@ class InspectionReportsCompanion extends UpdateCompanion<InspectionReport> {
       if (updatedAt != null) 'updated_at': updatedAt,
       if (completedAt != null) 'completed_at': completedAt,
       if (syncedAt != null) 'synced_at': syncedAt,
+      if (contractNumber != null) 'contract_number': contractNumber,
+      if (checklistVersion != null) 'checklist_version': checklistVersion,
+      if (keysCount != null) 'keys_count': keysCount,
+      if (remotesCount != null) 'remotes_count': remotesCount,
+      if (cardsCount != null) 'cards_count': cardsCount,
+      if (accessNotes != null) 'access_notes': accessNotes,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -709,6 +992,12 @@ class InspectionReportsCompanion extends UpdateCompanion<InspectionReport> {
     Value<DateTime>? updatedAt,
     Value<DateTime?>? completedAt,
     Value<DateTime?>? syncedAt,
+    Value<String?>? contractNumber,
+    Value<int>? checklistVersion,
+    Value<int?>? keysCount,
+    Value<int?>? remotesCount,
+    Value<int?>? cardsCount,
+    Value<String>? accessNotes,
     Value<int>? rowid,
   }) {
     return InspectionReportsCompanion(
@@ -725,6 +1014,12 @@ class InspectionReportsCompanion extends UpdateCompanion<InspectionReport> {
       updatedAt: updatedAt ?? this.updatedAt,
       completedAt: completedAt ?? this.completedAt,
       syncedAt: syncedAt ?? this.syncedAt,
+      contractNumber: contractNumber ?? this.contractNumber,
+      checklistVersion: checklistVersion ?? this.checklistVersion,
+      keysCount: keysCount ?? this.keysCount,
+      remotesCount: remotesCount ?? this.remotesCount,
+      cardsCount: cardsCount ?? this.cardsCount,
+      accessNotes: accessNotes ?? this.accessNotes,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -771,6 +1066,24 @@ class InspectionReportsCompanion extends UpdateCompanion<InspectionReport> {
     if (syncedAt.present) {
       map['synced_at'] = Variable<DateTime>(syncedAt.value);
     }
+    if (contractNumber.present) {
+      map['contract_number'] = Variable<String>(contractNumber.value);
+    }
+    if (checklistVersion.present) {
+      map['checklist_version'] = Variable<int>(checklistVersion.value);
+    }
+    if (keysCount.present) {
+      map['keys_count'] = Variable<int>(keysCount.value);
+    }
+    if (remotesCount.present) {
+      map['remotes_count'] = Variable<int>(remotesCount.value);
+    }
+    if (cardsCount.present) {
+      map['cards_count'] = Variable<int>(cardsCount.value);
+    }
+    if (accessNotes.present) {
+      map['access_notes'] = Variable<String>(accessNotes.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -793,6 +1106,12 @@ class InspectionReportsCompanion extends UpdateCompanion<InspectionReport> {
           ..write('updatedAt: $updatedAt, ')
           ..write('completedAt: $completedAt, ')
           ..write('syncedAt: $syncedAt, ')
+          ..write('contractNumber: $contractNumber, ')
+          ..write('checklistVersion: $checklistVersion, ')
+          ..write('keysCount: $keysCount, ')
+          ..write('remotesCount: $remotesCount, ')
+          ..write('cardsCount: $cardsCount, ')
+          ..write('accessNotes: $accessNotes, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1421,6 +1740,1112 @@ class InspectionAreasCompanion extends UpdateCompanion<InspectionArea> {
   }
 }
 
+class $InspectionItemsTable extends InspectionItems
+    with TableInfo<$InspectionItemsTable, InspectionItem> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $InspectionItemsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _reportIdMeta = const VerificationMeta(
+    'reportId',
+  );
+  @override
+  late final GeneratedColumn<String> reportId = GeneratedColumn<String>(
+    'report_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES inspection_reports (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _areaIdMeta = const VerificationMeta('areaId');
+  @override
+  late final GeneratedColumn<String> areaId = GeneratedColumn<String>(
+    'area_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES inspection_areas (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _itemSlugMeta = const VerificationMeta(
+    'itemSlug',
+  );
+  @override
+  late final GeneratedColumn<String> itemSlug = GeneratedColumn<String>(
+    'item_slug',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
+  @override
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _conditionMeta = const VerificationMeta(
+    'condition',
+  );
+  @override
+  late final GeneratedColumn<String> condition = GeneratedColumn<String>(
+    'condition',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _notesMeta = const VerificationMeta('notes');
+  @override
+  late final GeneratedColumn<String> notes = GeneratedColumn<String>(
+    'notes',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    reportId,
+    areaId,
+    itemSlug,
+    position,
+    condition,
+    notes,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'inspection_items';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<InspectionItem> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('report_id')) {
+      context.handle(
+        _reportIdMeta,
+        reportId.isAcceptableOrUnknown(data['report_id']!, _reportIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_reportIdMeta);
+    }
+    if (data.containsKey('area_id')) {
+      context.handle(
+        _areaIdMeta,
+        areaId.isAcceptableOrUnknown(data['area_id']!, _areaIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_areaIdMeta);
+    }
+    if (data.containsKey('item_slug')) {
+      context.handle(
+        _itemSlugMeta,
+        itemSlug.isAcceptableOrUnknown(data['item_slug']!, _itemSlugMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_itemSlugMeta);
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_positionMeta);
+    }
+    if (data.containsKey('condition')) {
+      context.handle(
+        _conditionMeta,
+        condition.isAcceptableOrUnknown(data['condition']!, _conditionMeta),
+      );
+    }
+    if (data.containsKey('notes')) {
+      context.handle(
+        _notesMeta,
+        notes.isAcceptableOrUnknown(data['notes']!, _notesMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {areaId, itemSlug},
+  ];
+  @override
+  InspectionItem map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return InspectionItem(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      reportId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}report_id'],
+      )!,
+      areaId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}area_id'],
+      )!,
+      itemSlug: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}item_slug'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+      condition: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}condition'],
+      ),
+      notes: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}notes'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $InspectionItemsTable createAlias(String alias) {
+    return $InspectionItemsTable(attachedDatabase, alias);
+  }
+}
+
+class InspectionItem extends DataClass implements Insertable<InspectionItem> {
+  final String id;
+  final String reportId;
+  final String areaId;
+
+  /// Slug del catálogo (`InspectionChecklist`).
+  final String itemSlug;
+  final int position;
+
+  /// `InspectionCondition`; null = sin revisar.
+  final String? condition;
+
+  /// Obligatoria en Regular y Malo.
+  final String notes;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const InspectionItem({
+    required this.id,
+    required this.reportId,
+    required this.areaId,
+    required this.itemSlug,
+    required this.position,
+    this.condition,
+    required this.notes,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['report_id'] = Variable<String>(reportId);
+    map['area_id'] = Variable<String>(areaId);
+    map['item_slug'] = Variable<String>(itemSlug);
+    map['position'] = Variable<int>(position);
+    if (!nullToAbsent || condition != null) {
+      map['condition'] = Variable<String>(condition);
+    }
+    map['notes'] = Variable<String>(notes);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  InspectionItemsCompanion toCompanion(bool nullToAbsent) {
+    return InspectionItemsCompanion(
+      id: Value(id),
+      reportId: Value(reportId),
+      areaId: Value(areaId),
+      itemSlug: Value(itemSlug),
+      position: Value(position),
+      condition: condition == null && nullToAbsent
+          ? const Value.absent()
+          : Value(condition),
+      notes: Value(notes),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory InspectionItem.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return InspectionItem(
+      id: serializer.fromJson<String>(json['id']),
+      reportId: serializer.fromJson<String>(json['reportId']),
+      areaId: serializer.fromJson<String>(json['areaId']),
+      itemSlug: serializer.fromJson<String>(json['itemSlug']),
+      position: serializer.fromJson<int>(json['position']),
+      condition: serializer.fromJson<String?>(json['condition']),
+      notes: serializer.fromJson<String>(json['notes']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'reportId': serializer.toJson<String>(reportId),
+      'areaId': serializer.toJson<String>(areaId),
+      'itemSlug': serializer.toJson<String>(itemSlug),
+      'position': serializer.toJson<int>(position),
+      'condition': serializer.toJson<String?>(condition),
+      'notes': serializer.toJson<String>(notes),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  InspectionItem copyWith({
+    String? id,
+    String? reportId,
+    String? areaId,
+    String? itemSlug,
+    int? position,
+    Value<String?> condition = const Value.absent(),
+    String? notes,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => InspectionItem(
+    id: id ?? this.id,
+    reportId: reportId ?? this.reportId,
+    areaId: areaId ?? this.areaId,
+    itemSlug: itemSlug ?? this.itemSlug,
+    position: position ?? this.position,
+    condition: condition.present ? condition.value : this.condition,
+    notes: notes ?? this.notes,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  InspectionItem copyWithCompanion(InspectionItemsCompanion data) {
+    return InspectionItem(
+      id: data.id.present ? data.id.value : this.id,
+      reportId: data.reportId.present ? data.reportId.value : this.reportId,
+      areaId: data.areaId.present ? data.areaId.value : this.areaId,
+      itemSlug: data.itemSlug.present ? data.itemSlug.value : this.itemSlug,
+      position: data.position.present ? data.position.value : this.position,
+      condition: data.condition.present ? data.condition.value : this.condition,
+      notes: data.notes.present ? data.notes.value : this.notes,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InspectionItem(')
+          ..write('id: $id, ')
+          ..write('reportId: $reportId, ')
+          ..write('areaId: $areaId, ')
+          ..write('itemSlug: $itemSlug, ')
+          ..write('position: $position, ')
+          ..write('condition: $condition, ')
+          ..write('notes: $notes, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    reportId,
+    areaId,
+    itemSlug,
+    position,
+    condition,
+    notes,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is InspectionItem &&
+          other.id == this.id &&
+          other.reportId == this.reportId &&
+          other.areaId == this.areaId &&
+          other.itemSlug == this.itemSlug &&
+          other.position == this.position &&
+          other.condition == this.condition &&
+          other.notes == this.notes &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class InspectionItemsCompanion extends UpdateCompanion<InspectionItem> {
+  final Value<String> id;
+  final Value<String> reportId;
+  final Value<String> areaId;
+  final Value<String> itemSlug;
+  final Value<int> position;
+  final Value<String?> condition;
+  final Value<String> notes;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const InspectionItemsCompanion({
+    this.id = const Value.absent(),
+    this.reportId = const Value.absent(),
+    this.areaId = const Value.absent(),
+    this.itemSlug = const Value.absent(),
+    this.position = const Value.absent(),
+    this.condition = const Value.absent(),
+    this.notes = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  InspectionItemsCompanion.insert({
+    required String id,
+    required String reportId,
+    required String areaId,
+    required String itemSlug,
+    required int position,
+    this.condition = const Value.absent(),
+    this.notes = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       reportId = Value(reportId),
+       areaId = Value(areaId),
+       itemSlug = Value(itemSlug),
+       position = Value(position),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<InspectionItem> custom({
+    Expression<String>? id,
+    Expression<String>? reportId,
+    Expression<String>? areaId,
+    Expression<String>? itemSlug,
+    Expression<int>? position,
+    Expression<String>? condition,
+    Expression<String>? notes,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (reportId != null) 'report_id': reportId,
+      if (areaId != null) 'area_id': areaId,
+      if (itemSlug != null) 'item_slug': itemSlug,
+      if (position != null) 'position': position,
+      if (condition != null) 'condition': condition,
+      if (notes != null) 'notes': notes,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  InspectionItemsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? reportId,
+    Value<String>? areaId,
+    Value<String>? itemSlug,
+    Value<int>? position,
+    Value<String?>? condition,
+    Value<String>? notes,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return InspectionItemsCompanion(
+      id: id ?? this.id,
+      reportId: reportId ?? this.reportId,
+      areaId: areaId ?? this.areaId,
+      itemSlug: itemSlug ?? this.itemSlug,
+      position: position ?? this.position,
+      condition: condition ?? this.condition,
+      notes: notes ?? this.notes,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (reportId.present) {
+      map['report_id'] = Variable<String>(reportId.value);
+    }
+    if (areaId.present) {
+      map['area_id'] = Variable<String>(areaId.value);
+    }
+    if (itemSlug.present) {
+      map['item_slug'] = Variable<String>(itemSlug.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
+    if (condition.present) {
+      map['condition'] = Variable<String>(condition.value);
+    }
+    if (notes.present) {
+      map['notes'] = Variable<String>(notes.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InspectionItemsCompanion(')
+          ..write('id: $id, ')
+          ..write('reportId: $reportId, ')
+          ..write('areaId: $areaId, ')
+          ..write('itemSlug: $itemSlug, ')
+          ..write('position: $position, ')
+          ..write('condition: $condition, ')
+          ..write('notes: $notes, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $InspectionMetersTable extends InspectionMeters
+    with TableInfo<$InspectionMetersTable, InspectionMeter> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $InspectionMetersTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _reportIdMeta = const VerificationMeta(
+    'reportId',
+  );
+  @override
+  late final GeneratedColumn<String> reportId = GeneratedColumn<String>(
+    'report_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES inspection_reports (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _serviceMeta = const VerificationMeta(
+    'service',
+  );
+  @override
+  late final GeneratedColumn<String> service = GeneratedColumn<String>(
+    'service',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _meterNumberMeta = const VerificationMeta(
+    'meterNumber',
+  );
+  @override
+  late final GeneratedColumn<String> meterNumber = GeneratedColumn<String>(
+    'meter_number',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _readingMeta = const VerificationMeta(
+    'reading',
+  );
+  @override
+  late final GeneratedColumn<double> reading = GeneratedColumn<double>(
+    'reading',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _notPresentMeta = const VerificationMeta(
+    'notPresent',
+  );
+  @override
+  late final GeneratedColumn<bool> notPresent = GeneratedColumn<bool>(
+    'not_present',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("not_present" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    reportId,
+    service,
+    meterNumber,
+    reading,
+    notPresent,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'inspection_meters';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<InspectionMeter> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('report_id')) {
+      context.handle(
+        _reportIdMeta,
+        reportId.isAcceptableOrUnknown(data['report_id']!, _reportIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_reportIdMeta);
+    }
+    if (data.containsKey('service')) {
+      context.handle(
+        _serviceMeta,
+        service.isAcceptableOrUnknown(data['service']!, _serviceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_serviceMeta);
+    }
+    if (data.containsKey('meter_number')) {
+      context.handle(
+        _meterNumberMeta,
+        meterNumber.isAcceptableOrUnknown(
+          data['meter_number']!,
+          _meterNumberMeta,
+        ),
+      );
+    }
+    if (data.containsKey('reading')) {
+      context.handle(
+        _readingMeta,
+        reading.isAcceptableOrUnknown(data['reading']!, _readingMeta),
+      );
+    }
+    if (data.containsKey('not_present')) {
+      context.handle(
+        _notPresentMeta,
+        notPresent.isAcceptableOrUnknown(data['not_present']!, _notPresentMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {reportId, service},
+  ];
+  @override
+  InspectionMeter map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return InspectionMeter(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      reportId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}report_id'],
+      )!,
+      service: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}service'],
+      )!,
+      meterNumber: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}meter_number'],
+      ),
+      reading: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}reading'],
+      ),
+      notPresent: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}not_present'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $InspectionMetersTable createAlias(String alias) {
+    return $InspectionMetersTable(attachedDatabase, alias);
+  }
+}
+
+class InspectionMeter extends DataClass implements Insertable<InspectionMeter> {
+  final String id;
+  final String reportId;
+
+  /// `InspectionMeterService`.
+  final String service;
+  final String? meterNumber;
+
+  /// Obligatoria salvo [notPresent].
+  final double? reading;
+
+  /// "No tiene": solo el gas.
+  final bool notPresent;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const InspectionMeter({
+    required this.id,
+    required this.reportId,
+    required this.service,
+    this.meterNumber,
+    this.reading,
+    required this.notPresent,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['report_id'] = Variable<String>(reportId);
+    map['service'] = Variable<String>(service);
+    if (!nullToAbsent || meterNumber != null) {
+      map['meter_number'] = Variable<String>(meterNumber);
+    }
+    if (!nullToAbsent || reading != null) {
+      map['reading'] = Variable<double>(reading);
+    }
+    map['not_present'] = Variable<bool>(notPresent);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  InspectionMetersCompanion toCompanion(bool nullToAbsent) {
+    return InspectionMetersCompanion(
+      id: Value(id),
+      reportId: Value(reportId),
+      service: Value(service),
+      meterNumber: meterNumber == null && nullToAbsent
+          ? const Value.absent()
+          : Value(meterNumber),
+      reading: reading == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reading),
+      notPresent: Value(notPresent),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory InspectionMeter.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return InspectionMeter(
+      id: serializer.fromJson<String>(json['id']),
+      reportId: serializer.fromJson<String>(json['reportId']),
+      service: serializer.fromJson<String>(json['service']),
+      meterNumber: serializer.fromJson<String?>(json['meterNumber']),
+      reading: serializer.fromJson<double?>(json['reading']),
+      notPresent: serializer.fromJson<bool>(json['notPresent']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'reportId': serializer.toJson<String>(reportId),
+      'service': serializer.toJson<String>(service),
+      'meterNumber': serializer.toJson<String?>(meterNumber),
+      'reading': serializer.toJson<double?>(reading),
+      'notPresent': serializer.toJson<bool>(notPresent),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  InspectionMeter copyWith({
+    String? id,
+    String? reportId,
+    String? service,
+    Value<String?> meterNumber = const Value.absent(),
+    Value<double?> reading = const Value.absent(),
+    bool? notPresent,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => InspectionMeter(
+    id: id ?? this.id,
+    reportId: reportId ?? this.reportId,
+    service: service ?? this.service,
+    meterNumber: meterNumber.present ? meterNumber.value : this.meterNumber,
+    reading: reading.present ? reading.value : this.reading,
+    notPresent: notPresent ?? this.notPresent,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  InspectionMeter copyWithCompanion(InspectionMetersCompanion data) {
+    return InspectionMeter(
+      id: data.id.present ? data.id.value : this.id,
+      reportId: data.reportId.present ? data.reportId.value : this.reportId,
+      service: data.service.present ? data.service.value : this.service,
+      meterNumber: data.meterNumber.present
+          ? data.meterNumber.value
+          : this.meterNumber,
+      reading: data.reading.present ? data.reading.value : this.reading,
+      notPresent: data.notPresent.present
+          ? data.notPresent.value
+          : this.notPresent,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InspectionMeter(')
+          ..write('id: $id, ')
+          ..write('reportId: $reportId, ')
+          ..write('service: $service, ')
+          ..write('meterNumber: $meterNumber, ')
+          ..write('reading: $reading, ')
+          ..write('notPresent: $notPresent, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    reportId,
+    service,
+    meterNumber,
+    reading,
+    notPresent,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is InspectionMeter &&
+          other.id == this.id &&
+          other.reportId == this.reportId &&
+          other.service == this.service &&
+          other.meterNumber == this.meterNumber &&
+          other.reading == this.reading &&
+          other.notPresent == this.notPresent &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class InspectionMetersCompanion extends UpdateCompanion<InspectionMeter> {
+  final Value<String> id;
+  final Value<String> reportId;
+  final Value<String> service;
+  final Value<String?> meterNumber;
+  final Value<double?> reading;
+  final Value<bool> notPresent;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const InspectionMetersCompanion({
+    this.id = const Value.absent(),
+    this.reportId = const Value.absent(),
+    this.service = const Value.absent(),
+    this.meterNumber = const Value.absent(),
+    this.reading = const Value.absent(),
+    this.notPresent = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  InspectionMetersCompanion.insert({
+    required String id,
+    required String reportId,
+    required String service,
+    this.meterNumber = const Value.absent(),
+    this.reading = const Value.absent(),
+    this.notPresent = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       reportId = Value(reportId),
+       service = Value(service),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<InspectionMeter> custom({
+    Expression<String>? id,
+    Expression<String>? reportId,
+    Expression<String>? service,
+    Expression<String>? meterNumber,
+    Expression<double>? reading,
+    Expression<bool>? notPresent,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (reportId != null) 'report_id': reportId,
+      if (service != null) 'service': service,
+      if (meterNumber != null) 'meter_number': meterNumber,
+      if (reading != null) 'reading': reading,
+      if (notPresent != null) 'not_present': notPresent,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  InspectionMetersCompanion copyWith({
+    Value<String>? id,
+    Value<String>? reportId,
+    Value<String>? service,
+    Value<String?>? meterNumber,
+    Value<double?>? reading,
+    Value<bool>? notPresent,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return InspectionMetersCompanion(
+      id: id ?? this.id,
+      reportId: reportId ?? this.reportId,
+      service: service ?? this.service,
+      meterNumber: meterNumber ?? this.meterNumber,
+      reading: reading ?? this.reading,
+      notPresent: notPresent ?? this.notPresent,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (reportId.present) {
+      map['report_id'] = Variable<String>(reportId.value);
+    }
+    if (service.present) {
+      map['service'] = Variable<String>(service.value);
+    }
+    if (meterNumber.present) {
+      map['meter_number'] = Variable<String>(meterNumber.value);
+    }
+    if (reading.present) {
+      map['reading'] = Variable<double>(reading.value);
+    }
+    if (notPresent.present) {
+      map['not_present'] = Variable<bool>(notPresent.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InspectionMetersCompanion(')
+          ..write('id: $id, ')
+          ..write('reportId: $reportId, ')
+          ..write('service: $service, ')
+          ..write('meterNumber: $meterNumber, ')
+          ..write('reading: $reading, ')
+          ..write('notPresent: $notPresent, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $InspectionMediaItemsTable extends InspectionMediaItems
     with TableInfo<$InspectionMediaItemsTable, InspectionMedia> {
   @override
@@ -1674,6 +3099,43 @@ class $InspectionMediaItemsTable extends InspectionMediaItems
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _itemIdMeta = const VerificationMeta('itemId');
+  @override
+  late final GeneratedColumn<String> itemId = GeneratedColumn<String>(
+    'item_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES inspection_items (id) ON DELETE SET NULL',
+    ),
+  );
+  static const VerificationMeta _meterIdMeta = const VerificationMeta(
+    'meterId',
+  );
+  @override
+  late final GeneratedColumn<String> meterId = GeneratedColumn<String>(
+    'meter_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES inspection_meters (id) ON DELETE SET NULL',
+    ),
+  );
+  static const VerificationMeta _shotSlotMeta = const VerificationMeta(
+    'shotSlot',
+  );
+  @override
+  late final GeneratedColumn<String> shotSlot = GeneratedColumn<String>(
+    'shot_slot',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -1721,6 +3183,9 @@ class $InspectionMediaItemsTable extends InspectionMediaItems
     uploadedAt,
     attempts,
     lastError,
+    itemId,
+    meterId,
+    shotSlot,
     createdAt,
     updatedAt,
   ];
@@ -1901,6 +3366,24 @@ class $InspectionMediaItemsTable extends InspectionMediaItems
         lastError.isAcceptableOrUnknown(data['last_error']!, _lastErrorMeta),
       );
     }
+    if (data.containsKey('item_id')) {
+      context.handle(
+        _itemIdMeta,
+        itemId.isAcceptableOrUnknown(data['item_id']!, _itemIdMeta),
+      );
+    }
+    if (data.containsKey('meter_id')) {
+      context.handle(
+        _meterIdMeta,
+        meterId.isAcceptableOrUnknown(data['meter_id']!, _meterIdMeta),
+      );
+    }
+    if (data.containsKey('shot_slot')) {
+      context.handle(
+        _shotSlotMeta,
+        shotSlot.isAcceptableOrUnknown(data['shot_slot']!, _shotSlotMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -1922,6 +3405,10 @@ class $InspectionMediaItemsTable extends InspectionMediaItems
 
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {areaId, shotSlot},
+  ];
   @override
   InspectionMedia map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
@@ -2018,6 +3505,18 @@ class $InspectionMediaItemsTable extends InspectionMediaItems
         DriftSqlType.string,
         data['${effectivePrefix}last_error'],
       ),
+      itemId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}item_id'],
+      ),
+      meterId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}meter_id'],
+      ),
+      shotSlot: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}shot_slot'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -2071,6 +3570,15 @@ class InspectionMedia extends DataClass implements Insertable<InspectionMedia> {
   final DateTime? uploadedAt;
   final int attempts;
   final String? lastError;
+
+  /// Elemento de la misma sección que la foto respalda (Regular o Malo).
+  final String? itemId;
+
+  /// Contador que muestra la foto. La foto va en la sección `general`.
+  final String? meterId;
+
+  /// `InspectionShotSlot`: toma guiada de la sección.
+  final String? shotSlot;
   final DateTime createdAt;
   final DateTime updatedAt;
   const InspectionMedia({
@@ -2097,6 +3605,9 @@ class InspectionMedia extends DataClass implements Insertable<InspectionMedia> {
     this.uploadedAt,
     required this.attempts,
     this.lastError,
+    this.itemId,
+    this.meterId,
+    this.shotSlot,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -2139,6 +3650,15 @@ class InspectionMedia extends DataClass implements Insertable<InspectionMedia> {
     map['attempts'] = Variable<int>(attempts);
     if (!nullToAbsent || lastError != null) {
       map['last_error'] = Variable<String>(lastError);
+    }
+    if (!nullToAbsent || itemId != null) {
+      map['item_id'] = Variable<String>(itemId);
+    }
+    if (!nullToAbsent || meterId != null) {
+      map['meter_id'] = Variable<String>(meterId);
+    }
+    if (!nullToAbsent || shotSlot != null) {
+      map['shot_slot'] = Variable<String>(shotSlot);
     }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
@@ -2184,6 +3704,15 @@ class InspectionMedia extends DataClass implements Insertable<InspectionMedia> {
       lastError: lastError == null && nullToAbsent
           ? const Value.absent()
           : Value(lastError),
+      itemId: itemId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(itemId),
+      meterId: meterId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(meterId),
+      shotSlot: shotSlot == null && nullToAbsent
+          ? const Value.absent()
+          : Value(shotSlot),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -2218,6 +3747,9 @@ class InspectionMedia extends DataClass implements Insertable<InspectionMedia> {
       uploadedAt: serializer.fromJson<DateTime?>(json['uploadedAt']),
       attempts: serializer.fromJson<int>(json['attempts']),
       lastError: serializer.fromJson<String?>(json['lastError']),
+      itemId: serializer.fromJson<String?>(json['itemId']),
+      meterId: serializer.fromJson<String?>(json['meterId']),
+      shotSlot: serializer.fromJson<String?>(json['shotSlot']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
@@ -2249,6 +3781,9 @@ class InspectionMedia extends DataClass implements Insertable<InspectionMedia> {
       'uploadedAt': serializer.toJson<DateTime?>(uploadedAt),
       'attempts': serializer.toJson<int>(attempts),
       'lastError': serializer.toJson<String?>(lastError),
+      'itemId': serializer.toJson<String?>(itemId),
+      'meterId': serializer.toJson<String?>(meterId),
+      'shotSlot': serializer.toJson<String?>(shotSlot),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
@@ -2278,6 +3813,9 @@ class InspectionMedia extends DataClass implements Insertable<InspectionMedia> {
     Value<DateTime?> uploadedAt = const Value.absent(),
     int? attempts,
     Value<String?> lastError = const Value.absent(),
+    Value<String?> itemId = const Value.absent(),
+    Value<String?> meterId = const Value.absent(),
+    Value<String?> shotSlot = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
   }) => InspectionMedia(
@@ -2304,6 +3842,9 @@ class InspectionMedia extends DataClass implements Insertable<InspectionMedia> {
     uploadedAt: uploadedAt.present ? uploadedAt.value : this.uploadedAt,
     attempts: attempts ?? this.attempts,
     lastError: lastError.present ? lastError.value : this.lastError,
+    itemId: itemId.present ? itemId.value : this.itemId,
+    meterId: meterId.present ? meterId.value : this.meterId,
+    shotSlot: shotSlot.present ? shotSlot.value : this.shotSlot,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -2340,6 +3881,9 @@ class InspectionMedia extends DataClass implements Insertable<InspectionMedia> {
           : this.uploadedAt,
       attempts: data.attempts.present ? data.attempts.value : this.attempts,
       lastError: data.lastError.present ? data.lastError.value : this.lastError,
+      itemId: data.itemId.present ? data.itemId.value : this.itemId,
+      meterId: data.meterId.present ? data.meterId.value : this.meterId,
+      shotSlot: data.shotSlot.present ? data.shotSlot.value : this.shotSlot,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -2371,6 +3915,9 @@ class InspectionMedia extends DataClass implements Insertable<InspectionMedia> {
           ..write('uploadedAt: $uploadedAt, ')
           ..write('attempts: $attempts, ')
           ..write('lastError: $lastError, ')
+          ..write('itemId: $itemId, ')
+          ..write('meterId: $meterId, ')
+          ..write('shotSlot: $shotSlot, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -2402,6 +3949,9 @@ class InspectionMedia extends DataClass implements Insertable<InspectionMedia> {
     uploadedAt,
     attempts,
     lastError,
+    itemId,
+    meterId,
+    shotSlot,
     createdAt,
     updatedAt,
   ]);
@@ -2432,6 +3982,9 @@ class InspectionMedia extends DataClass implements Insertable<InspectionMedia> {
           other.uploadedAt == this.uploadedAt &&
           other.attempts == this.attempts &&
           other.lastError == this.lastError &&
+          other.itemId == this.itemId &&
+          other.meterId == this.meterId &&
+          other.shotSlot == this.shotSlot &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -2460,6 +4013,9 @@ class InspectionMediaItemsCompanion extends UpdateCompanion<InspectionMedia> {
   final Value<DateTime?> uploadedAt;
   final Value<int> attempts;
   final Value<String?> lastError;
+  final Value<String?> itemId;
+  final Value<String?> meterId;
+  final Value<String?> shotSlot;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<int> rowid;
@@ -2487,6 +4043,9 @@ class InspectionMediaItemsCompanion extends UpdateCompanion<InspectionMedia> {
     this.uploadedAt = const Value.absent(),
     this.attempts = const Value.absent(),
     this.lastError = const Value.absent(),
+    this.itemId = const Value.absent(),
+    this.meterId = const Value.absent(),
+    this.shotSlot = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -2515,6 +4074,9 @@ class InspectionMediaItemsCompanion extends UpdateCompanion<InspectionMedia> {
     this.uploadedAt = const Value.absent(),
     this.attempts = const Value.absent(),
     this.lastError = const Value.absent(),
+    this.itemId = const Value.absent(),
+    this.meterId = const Value.absent(),
+    this.shotSlot = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.rowid = const Value.absent(),
@@ -2556,6 +4118,9 @@ class InspectionMediaItemsCompanion extends UpdateCompanion<InspectionMedia> {
     Expression<DateTime>? uploadedAt,
     Expression<int>? attempts,
     Expression<String>? lastError,
+    Expression<String>? itemId,
+    Expression<String>? meterId,
+    Expression<String>? shotSlot,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<int>? rowid,
@@ -2584,6 +4149,9 @@ class InspectionMediaItemsCompanion extends UpdateCompanion<InspectionMedia> {
       if (uploadedAt != null) 'uploaded_at': uploadedAt,
       if (attempts != null) 'attempts': attempts,
       if (lastError != null) 'last_error': lastError,
+      if (itemId != null) 'item_id': itemId,
+      if (meterId != null) 'meter_id': meterId,
+      if (shotSlot != null) 'shot_slot': shotSlot,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
@@ -2614,6 +4182,9 @@ class InspectionMediaItemsCompanion extends UpdateCompanion<InspectionMedia> {
     Value<DateTime?>? uploadedAt,
     Value<int>? attempts,
     Value<String?>? lastError,
+    Value<String?>? itemId,
+    Value<String?>? meterId,
+    Value<String?>? shotSlot,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<int>? rowid,
@@ -2642,6 +4213,9 @@ class InspectionMediaItemsCompanion extends UpdateCompanion<InspectionMedia> {
       uploadedAt: uploadedAt ?? this.uploadedAt,
       attempts: attempts ?? this.attempts,
       lastError: lastError ?? this.lastError,
+      itemId: itemId ?? this.itemId,
+      meterId: meterId ?? this.meterId,
+      shotSlot: shotSlot ?? this.shotSlot,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
@@ -2720,6 +4294,15 @@ class InspectionMediaItemsCompanion extends UpdateCompanion<InspectionMedia> {
     if (lastError.present) {
       map['last_error'] = Variable<String>(lastError.value);
     }
+    if (itemId.present) {
+      map['item_id'] = Variable<String>(itemId.value);
+    }
+    if (meterId.present) {
+      map['meter_id'] = Variable<String>(meterId.value);
+    }
+    if (shotSlot.present) {
+      map['shot_slot'] = Variable<String>(shotSlot.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -2758,6 +4341,9 @@ class InspectionMediaItemsCompanion extends UpdateCompanion<InspectionMedia> {
           ..write('uploadedAt: $uploadedAt, ')
           ..write('attempts: $attempts, ')
           ..write('lastError: $lastError, ')
+          ..write('itemId: $itemId, ')
+          ..write('meterId: $meterId, ')
+          ..write('shotSlot: $shotSlot, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
@@ -2774,6 +4360,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $InspectionAreasTable inspectionAreas = $InspectionAreasTable(
     this,
   );
+  late final $InspectionItemsTable inspectionItems = $InspectionItemsTable(
+    this,
+  );
+  late final $InspectionMetersTable inspectionMeters = $InspectionMetersTable(
+    this,
+  );
   late final $InspectionMediaItemsTable inspectionMediaItems =
       $InspectionMediaItemsTable(this);
   late final Index idxInspectionReportsAdvisor = Index(
@@ -2783,6 +4375,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Index idxInspectionAreasReport = Index(
     'idx_inspection_areas_report',
     'CREATE INDEX idx_inspection_areas_report ON inspection_areas (report_id)',
+  );
+  late final Index idxInspectionItemsReport = Index(
+    'idx_inspection_items_report',
+    'CREATE INDEX idx_inspection_items_report ON inspection_items (report_id)',
   );
   late final Index idxInspectionMediaReport = Index(
     'idx_inspection_media_report',
@@ -2800,9 +4396,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     inspectionReports,
     inspectionAreas,
+    inspectionItems,
+    inspectionMeters,
     inspectionMediaItems,
     idxInspectionReportsAdvisor,
     idxInspectionAreasReport,
+    idxInspectionItemsReport,
     idxInspectionMediaReport,
     idxInspectionMediaArea,
   ];
@@ -2820,6 +4419,27 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         'inspection_reports',
         limitUpdateKind: UpdateKind.delete,
       ),
+      result: [TableUpdate('inspection_items', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'inspection_areas',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('inspection_items', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'inspection_reports',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('inspection_meters', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'inspection_reports',
+        limitUpdateKind: UpdateKind.delete,
+      ),
       result: [TableUpdate('inspection_media', kind: UpdateKind.delete)],
     ),
     WritePropagation(
@@ -2828,6 +4448,20 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('inspection_media', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'inspection_items',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('inspection_media', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'inspection_meters',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('inspection_media', kind: UpdateKind.update)],
     ),
   ]);
   @override
@@ -2850,6 +4484,12 @@ typedef $$InspectionReportsTableCreateCompanionBuilder =
       required DateTime updatedAt,
       Value<DateTime?> completedAt,
       Value<DateTime?> syncedAt,
+      Value<String?> contractNumber,
+      Value<int> checklistVersion,
+      Value<int?> keysCount,
+      Value<int?> remotesCount,
+      Value<int?> cardsCount,
+      Value<String> accessNotes,
       Value<int> rowid,
     });
 typedef $$InspectionReportsTableUpdateCompanionBuilder =
@@ -2867,6 +4507,12 @@ typedef $$InspectionReportsTableUpdateCompanionBuilder =
       Value<DateTime> updatedAt,
       Value<DateTime?> completedAt,
       Value<DateTime?> syncedAt,
+      Value<String?> contractNumber,
+      Value<int> checklistVersion,
+      Value<int?> keysCount,
+      Value<int?> remotesCount,
+      Value<int?> cardsCount,
+      Value<String> accessNotes,
       Value<int> rowid,
     });
 
@@ -2897,6 +4543,46 @@ final class $$InspectionReportsTableReferences
 
     final cache = $_typedResult.readTableOrNull(
       _inspectionAreasRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$InspectionItemsTable, List<InspectionItem>>
+  _inspectionItemsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.inspectionItems,
+    aliasName: 'inspection_reports__id__inspection_items__report_id',
+  );
+
+  $$InspectionItemsTableProcessedTableManager get inspectionItemsRefs {
+    final manager = $$InspectionItemsTableTableManager(
+      $_db,
+      $_db.inspectionItems,
+    ).filter((f) => f.reportId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _inspectionItemsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$InspectionMetersTable, List<InspectionMeter>>
+  _inspectionMetersRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.inspectionMeters,
+    aliasName: 'inspection_reports__id__inspection_meters__report_id',
+  );
+
+  $$InspectionMetersTableProcessedTableManager get inspectionMetersRefs {
+    final manager = $$InspectionMetersTableTableManager(
+      $_db,
+      $_db.inspectionMeters,
+    ).filter((f) => f.reportId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _inspectionMetersRefsTable($_db),
     );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
@@ -3000,6 +4686,36 @@ class $$InspectionReportsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get contractNumber => $composableBuilder(
+    column: $table.contractNumber,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get checklistVersion => $composableBuilder(
+    column: $table.checklistVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get keysCount => $composableBuilder(
+    column: $table.keysCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get remotesCount => $composableBuilder(
+    column: $table.remotesCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get cardsCount => $composableBuilder(
+    column: $table.cardsCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get accessNotes => $composableBuilder(
+    column: $table.accessNotes,
+    builder: (column) => ColumnFilters(column),
+  );
+
   Expression<bool> inspectionAreasRefs(
     Expression<bool> Function($$InspectionAreasTableFilterComposer f) f,
   ) {
@@ -3016,6 +4732,56 @@ class $$InspectionReportsTableFilterComposer
           }) => $$InspectionAreasTableFilterComposer(
             $db: $db,
             $table: $db.inspectionAreas,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> inspectionItemsRefs(
+    Expression<bool> Function($$InspectionItemsTableFilterComposer f) f,
+  ) {
+    final $$InspectionItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.inspectionItems,
+      getReferencedColumn: (t) => t.reportId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$InspectionItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.inspectionItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> inspectionMetersRefs(
+    Expression<bool> Function($$InspectionMetersTableFilterComposer f) f,
+  ) {
+    final $$InspectionMetersTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.inspectionMeters,
+      getReferencedColumn: (t) => t.reportId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$InspectionMetersTableFilterComposer(
+            $db: $db,
+            $table: $db.inspectionMeters,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -3124,6 +4890,36 @@ class $$InspectionReportsTableOrderingComposer
     column: $table.syncedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get contractNumber => $composableBuilder(
+    column: $table.contractNumber,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get checklistVersion => $composableBuilder(
+    column: $table.checklistVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get keysCount => $composableBuilder(
+    column: $table.keysCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get remotesCount => $composableBuilder(
+    column: $table.remotesCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get cardsCount => $composableBuilder(
+    column: $table.cardsCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get accessNotes => $composableBuilder(
+    column: $table.accessNotes,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$InspectionReportsTableAnnotationComposer
@@ -3186,6 +4982,34 @@ class $$InspectionReportsTableAnnotationComposer
   GeneratedColumn<DateTime> get syncedAt =>
       $composableBuilder(column: $table.syncedAt, builder: (column) => column);
 
+  GeneratedColumn<String> get contractNumber => $composableBuilder(
+    column: $table.contractNumber,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get checklistVersion => $composableBuilder(
+    column: $table.checklistVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get keysCount =>
+      $composableBuilder(column: $table.keysCount, builder: (column) => column);
+
+  GeneratedColumn<int> get remotesCount => $composableBuilder(
+    column: $table.remotesCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get cardsCount => $composableBuilder(
+    column: $table.cardsCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get accessNotes => $composableBuilder(
+    column: $table.accessNotes,
+    builder: (column) => column,
+  );
+
   Expression<T> inspectionAreasRefs<T extends Object>(
     Expression<T> Function($$InspectionAreasTableAnnotationComposer a) f,
   ) {
@@ -3202,6 +5026,56 @@ class $$InspectionReportsTableAnnotationComposer
           }) => $$InspectionAreasTableAnnotationComposer(
             $db: $db,
             $table: $db.inspectionAreas,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> inspectionItemsRefs<T extends Object>(
+    Expression<T> Function($$InspectionItemsTableAnnotationComposer a) f,
+  ) {
+    final $$InspectionItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.inspectionItems,
+      getReferencedColumn: (t) => t.reportId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$InspectionItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.inspectionItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> inspectionMetersRefs<T extends Object>(
+    Expression<T> Function($$InspectionMetersTableAnnotationComposer a) f,
+  ) {
+    final $$InspectionMetersTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.inspectionMeters,
+      getReferencedColumn: (t) => t.reportId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$InspectionMetersTableAnnotationComposer(
+            $db: $db,
+            $table: $db.inspectionMeters,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -3253,6 +5127,8 @@ class $$InspectionReportsTableTableManager
           InspectionReport,
           PrefetchHooks Function({
             bool inspectionAreasRefs,
+            bool inspectionItemsRefs,
+            bool inspectionMetersRefs,
             bool inspectionMediaItemsRefs,
           })
         > {
@@ -3287,6 +5163,12 @@ class $$InspectionReportsTableTableManager
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> completedAt = const Value.absent(),
                 Value<DateTime?> syncedAt = const Value.absent(),
+                Value<String?> contractNumber = const Value.absent(),
+                Value<int> checklistVersion = const Value.absent(),
+                Value<int?> keysCount = const Value.absent(),
+                Value<int?> remotesCount = const Value.absent(),
+                Value<int?> cardsCount = const Value.absent(),
+                Value<String> accessNotes = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => InspectionReportsCompanion(
                 id: id,
@@ -3302,6 +5184,12 @@ class $$InspectionReportsTableTableManager
                 updatedAt: updatedAt,
                 completedAt: completedAt,
                 syncedAt: syncedAt,
+                contractNumber: contractNumber,
+                checklistVersion: checklistVersion,
+                keysCount: keysCount,
+                remotesCount: remotesCount,
+                cardsCount: cardsCount,
+                accessNotes: accessNotes,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3319,6 +5207,12 @@ class $$InspectionReportsTableTableManager
                 required DateTime updatedAt,
                 Value<DateTime?> completedAt = const Value.absent(),
                 Value<DateTime?> syncedAt = const Value.absent(),
+                Value<String?> contractNumber = const Value.absent(),
+                Value<int> checklistVersion = const Value.absent(),
+                Value<int?> keysCount = const Value.absent(),
+                Value<int?> remotesCount = const Value.absent(),
+                Value<int?> cardsCount = const Value.absent(),
+                Value<String> accessNotes = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => InspectionReportsCompanion.insert(
                 id: id,
@@ -3334,6 +5228,12 @@ class $$InspectionReportsTableTableManager
                 updatedAt: updatedAt,
                 completedAt: completedAt,
                 syncedAt: syncedAt,
+                contractNumber: contractNumber,
+                checklistVersion: checklistVersion,
+                keysCount: keysCount,
+                remotesCount: remotesCount,
+                cardsCount: cardsCount,
+                accessNotes: accessNotes,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -3347,12 +5247,16 @@ class $$InspectionReportsTableTableManager
           prefetchHooksCallback:
               ({
                 inspectionAreasRefs = false,
+                inspectionItemsRefs = false,
+                inspectionMetersRefs = false,
                 inspectionMediaItemsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (inspectionAreasRefs) db.inspectionAreas,
+                    if (inspectionItemsRefs) db.inspectionItems,
+                    if (inspectionMetersRefs) db.inspectionMeters,
                     if (inspectionMediaItemsRefs) db.inspectionMediaItems,
                   ],
                   addJoins: null,
@@ -3373,6 +5277,48 @@ class $$InspectionReportsTableTableManager
                                 table,
                                 p0,
                               ).inspectionAreasRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.reportId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                      if (inspectionItemsRefs)
+                        await $_getPrefetchedData<
+                          InspectionReport,
+                          $InspectionReportsTable,
+                          InspectionItem
+                        >(
+                          currentTable: table,
+                          referencedTable: $$InspectionReportsTableReferences
+                              ._inspectionItemsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$InspectionReportsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).inspectionItemsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.reportId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                      if (inspectionMetersRefs)
+                        await $_getPrefetchedData<
+                          InspectionReport,
+                          $InspectionReportsTable,
+                          InspectionMeter
+                        >(
+                          currentTable: table,
+                          referencedTable: $$InspectionReportsTableReferences
+                              ._inspectionMetersRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$InspectionReportsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).inspectionMetersRefs,
                           referencedItemsForCurrentItem:
                               (item, referencedItems) => referencedItems.where(
                                 (e) => e.reportId == item.id,
@@ -3422,6 +5368,8 @@ typedef $$InspectionReportsTableProcessedTableManager =
       InspectionReport,
       PrefetchHooks Function({
         bool inspectionAreasRefs,
+        bool inspectionItemsRefs,
+        bool inspectionMetersRefs,
         bool inspectionMediaItemsRefs,
       })
     >;
@@ -3478,6 +5426,26 @@ final class $$InspectionAreasTableReferences
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$InspectionItemsTable, List<InspectionItem>>
+  _inspectionItemsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.inspectionItems,
+    aliasName: 'inspection_areas__id__inspection_items__area_id',
+  );
+
+  $$InspectionItemsTableProcessedTableManager get inspectionItemsRefs {
+    final manager = $$InspectionItemsTableTableManager(
+      $_db,
+      $_db.inspectionItems,
+    ).filter((f) => f.areaId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _inspectionItemsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
     );
   }
 
@@ -3579,6 +5547,31 @@ class $$InspectionAreasTableFilterComposer
           ),
     );
     return composer;
+  }
+
+  Expression<bool> inspectionItemsRefs(
+    Expression<bool> Function($$InspectionItemsTableFilterComposer f) f,
+  ) {
+    final $$InspectionItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.inspectionItems,
+      getReferencedColumn: (t) => t.areaId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$InspectionItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.inspectionItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
   }
 
   Expression<bool> inspectionMediaItemsRefs(
@@ -3751,6 +5744,31 @@ class $$InspectionAreasTableAnnotationComposer
     return composer;
   }
 
+  Expression<T> inspectionItemsRefs<T extends Object>(
+    Expression<T> Function($$InspectionItemsTableAnnotationComposer a) f,
+  ) {
+    final $$InspectionItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.inspectionItems,
+      getReferencedColumn: (t) => t.areaId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$InspectionItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.inspectionItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<T> inspectionMediaItemsRefs<T extends Object>(
     Expression<T> Function($$InspectionMediaItemsTableAnnotationComposer a) f,
   ) {
@@ -3791,7 +5809,11 @@ class $$InspectionAreasTableTableManager
           $$InspectionAreasTableUpdateCompanionBuilder,
           (InspectionArea, $$InspectionAreasTableReferences),
           InspectionArea,
-          PrefetchHooks Function({bool reportId, bool inspectionMediaItemsRefs})
+          PrefetchHooks Function({
+            bool reportId,
+            bool inspectionItemsRefs,
+            bool inspectionMediaItemsRefs,
+          })
         > {
   $$InspectionAreasTableTableManager(
     _$AppDatabase db,
@@ -3867,10 +5889,15 @@ class $$InspectionAreasTableTableManager
               )
               .toList(),
           prefetchHooksCallback:
-              ({reportId = false, inspectionMediaItemsRefs = false}) {
+              ({
+                reportId = false,
+                inspectionItemsRefs = false,
+                inspectionMediaItemsRefs = false,
+              }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
+                    if (inspectionItemsRefs) db.inspectionItems,
                     if (inspectionMediaItemsRefs) db.inspectionMediaItems,
                   ],
                   addJoins:
@@ -3909,6 +5936,27 @@ class $$InspectionAreasTableTableManager
                       },
                   getPrefetchedDataCallback: (items) async {
                     return [
+                      if (inspectionItemsRefs)
+                        await $_getPrefetchedData<
+                          InspectionArea,
+                          $InspectionAreasTable,
+                          InspectionItem
+                        >(
+                          currentTable: table,
+                          referencedTable: $$InspectionAreasTableReferences
+                              ._inspectionItemsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$InspectionAreasTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).inspectionItemsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.areaId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                       if (inspectionMediaItemsRefs)
                         await $_getPrefetchedData<
                           InspectionArea,
@@ -3950,6 +5998,1100 @@ typedef $$InspectionAreasTableProcessedTableManager =
       $$InspectionAreasTableUpdateCompanionBuilder,
       (InspectionArea, $$InspectionAreasTableReferences),
       InspectionArea,
+      PrefetchHooks Function({
+        bool reportId,
+        bool inspectionItemsRefs,
+        bool inspectionMediaItemsRefs,
+      })
+    >;
+typedef $$InspectionItemsTableCreateCompanionBuilder =
+    InspectionItemsCompanion Function({
+      required String id,
+      required String reportId,
+      required String areaId,
+      required String itemSlug,
+      required int position,
+      Value<String?> condition,
+      Value<String> notes,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$InspectionItemsTableUpdateCompanionBuilder =
+    InspectionItemsCompanion Function({
+      Value<String> id,
+      Value<String> reportId,
+      Value<String> areaId,
+      Value<String> itemSlug,
+      Value<int> position,
+      Value<String?> condition,
+      Value<String> notes,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+final class $$InspectionItemsTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $InspectionItemsTable, InspectionItem> {
+  $$InspectionItemsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $InspectionReportsTable _reportIdTable(_$AppDatabase db) => db
+      .inspectionReports
+      .createAlias('inspection_items__report_id__inspection_reports__id');
+
+  $$InspectionReportsTableProcessedTableManager get reportId {
+    final $_column = $_itemColumn<String>('report_id')!;
+
+    final manager = $$InspectionReportsTableTableManager(
+      $_db,
+      $_db.inspectionReports,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_reportIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $InspectionAreasTable _areaIdTable(_$AppDatabase db) => db
+      .inspectionAreas
+      .createAlias('inspection_items__area_id__inspection_areas__id');
+
+  $$InspectionAreasTableProcessedTableManager get areaId {
+    final $_column = $_itemColumn<String>('area_id')!;
+
+    final manager = $$InspectionAreasTableTableManager(
+      $_db,
+      $_db.inspectionAreas,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_areaIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$InspectionMediaItemsTable, List<InspectionMedia>>
+  _inspectionMediaItemsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.inspectionMediaItems,
+        aliasName: 'inspection_items__id__inspection_media__item_id',
+      );
+
+  $$InspectionMediaItemsTableProcessedTableManager
+  get inspectionMediaItemsRefs {
+    final manager = $$InspectionMediaItemsTableTableManager(
+      $_db,
+      $_db.inspectionMediaItems,
+    ).filter((f) => f.itemId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _inspectionMediaItemsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$InspectionItemsTableFilterComposer
+    extends Composer<_$AppDatabase, $InspectionItemsTable> {
+  $$InspectionItemsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get itemSlug => $composableBuilder(
+    column: $table.itemSlug,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get condition => $composableBuilder(
+    column: $table.condition,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$InspectionReportsTableFilterComposer get reportId {
+    final $$InspectionReportsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.reportId,
+      referencedTable: $db.inspectionReports,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$InspectionReportsTableFilterComposer(
+            $db: $db,
+            $table: $db.inspectionReports,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$InspectionAreasTableFilterComposer get areaId {
+    final $$InspectionAreasTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.areaId,
+      referencedTable: $db.inspectionAreas,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$InspectionAreasTableFilterComposer(
+            $db: $db,
+            $table: $db.inspectionAreas,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> inspectionMediaItemsRefs(
+    Expression<bool> Function($$InspectionMediaItemsTableFilterComposer f) f,
+  ) {
+    final $$InspectionMediaItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.inspectionMediaItems,
+      getReferencedColumn: (t) => t.itemId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$InspectionMediaItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.inspectionMediaItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$InspectionItemsTableOrderingComposer
+    extends Composer<_$AppDatabase, $InspectionItemsTable> {
+  $$InspectionItemsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get itemSlug => $composableBuilder(
+    column: $table.itemSlug,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get condition => $composableBuilder(
+    column: $table.condition,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$InspectionReportsTableOrderingComposer get reportId {
+    final $$InspectionReportsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.reportId,
+      referencedTable: $db.inspectionReports,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$InspectionReportsTableOrderingComposer(
+            $db: $db,
+            $table: $db.inspectionReports,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$InspectionAreasTableOrderingComposer get areaId {
+    final $$InspectionAreasTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.areaId,
+      referencedTable: $db.inspectionAreas,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$InspectionAreasTableOrderingComposer(
+            $db: $db,
+            $table: $db.inspectionAreas,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$InspectionItemsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $InspectionItemsTable> {
+  $$InspectionItemsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get itemSlug =>
+      $composableBuilder(column: $table.itemSlug, builder: (column) => column);
+
+  GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  GeneratedColumn<String> get condition =>
+      $composableBuilder(column: $table.condition, builder: (column) => column);
+
+  GeneratedColumn<String> get notes =>
+      $composableBuilder(column: $table.notes, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  $$InspectionReportsTableAnnotationComposer get reportId {
+    final $$InspectionReportsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.reportId,
+          referencedTable: $db.inspectionReports,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$InspectionReportsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.inspectionReports,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+
+  $$InspectionAreasTableAnnotationComposer get areaId {
+    final $$InspectionAreasTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.areaId,
+      referencedTable: $db.inspectionAreas,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$InspectionAreasTableAnnotationComposer(
+            $db: $db,
+            $table: $db.inspectionAreas,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> inspectionMediaItemsRefs<T extends Object>(
+    Expression<T> Function($$InspectionMediaItemsTableAnnotationComposer a) f,
+  ) {
+    final $$InspectionMediaItemsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.inspectionMediaItems,
+          getReferencedColumn: (t) => t.itemId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$InspectionMediaItemsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.inspectionMediaItems,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+}
+
+class $$InspectionItemsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $InspectionItemsTable,
+          InspectionItem,
+          $$InspectionItemsTableFilterComposer,
+          $$InspectionItemsTableOrderingComposer,
+          $$InspectionItemsTableAnnotationComposer,
+          $$InspectionItemsTableCreateCompanionBuilder,
+          $$InspectionItemsTableUpdateCompanionBuilder,
+          (InspectionItem, $$InspectionItemsTableReferences),
+          InspectionItem,
+          PrefetchHooks Function({
+            bool reportId,
+            bool areaId,
+            bool inspectionMediaItemsRefs,
+          })
+        > {
+  $$InspectionItemsTableTableManager(
+    _$AppDatabase db,
+    $InspectionItemsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$InspectionItemsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$InspectionItemsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$InspectionItemsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> reportId = const Value.absent(),
+                Value<String> areaId = const Value.absent(),
+                Value<String> itemSlug = const Value.absent(),
+                Value<int> position = const Value.absent(),
+                Value<String?> condition = const Value.absent(),
+                Value<String> notes = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => InspectionItemsCompanion(
+                id: id,
+                reportId: reportId,
+                areaId: areaId,
+                itemSlug: itemSlug,
+                position: position,
+                condition: condition,
+                notes: notes,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String reportId,
+                required String areaId,
+                required String itemSlug,
+                required int position,
+                Value<String?> condition = const Value.absent(),
+                Value<String> notes = const Value.absent(),
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => InspectionItemsCompanion.insert(
+                id: id,
+                reportId: reportId,
+                areaId: areaId,
+                itemSlug: itemSlug,
+                position: position,
+                condition: condition,
+                notes: notes,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$InspectionItemsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({
+                reportId = false,
+                areaId = false,
+                inspectionMediaItemsRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (inspectionMediaItemsRefs) db.inspectionMediaItems,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (reportId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.reportId,
+                                    referencedTable:
+                                        $$InspectionItemsTableReferences
+                                            ._reportIdTable(db),
+                                    referencedColumn:
+                                        $$InspectionItemsTableReferences
+                                            ._reportIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
+                        if (areaId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.areaId,
+                                    referencedTable:
+                                        $$InspectionItemsTableReferences
+                                            ._areaIdTable(db),
+                                    referencedColumn:
+                                        $$InspectionItemsTableReferences
+                                            ._areaIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (inspectionMediaItemsRefs)
+                        await $_getPrefetchedData<
+                          InspectionItem,
+                          $InspectionItemsTable,
+                          InspectionMedia
+                        >(
+                          currentTable: table,
+                          referencedTable: $$InspectionItemsTableReferences
+                              ._inspectionMediaItemsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$InspectionItemsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).inspectionMediaItemsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.itemId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$InspectionItemsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $InspectionItemsTable,
+      InspectionItem,
+      $$InspectionItemsTableFilterComposer,
+      $$InspectionItemsTableOrderingComposer,
+      $$InspectionItemsTableAnnotationComposer,
+      $$InspectionItemsTableCreateCompanionBuilder,
+      $$InspectionItemsTableUpdateCompanionBuilder,
+      (InspectionItem, $$InspectionItemsTableReferences),
+      InspectionItem,
+      PrefetchHooks Function({
+        bool reportId,
+        bool areaId,
+        bool inspectionMediaItemsRefs,
+      })
+    >;
+typedef $$InspectionMetersTableCreateCompanionBuilder =
+    InspectionMetersCompanion Function({
+      required String id,
+      required String reportId,
+      required String service,
+      Value<String?> meterNumber,
+      Value<double?> reading,
+      Value<bool> notPresent,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$InspectionMetersTableUpdateCompanionBuilder =
+    InspectionMetersCompanion Function({
+      Value<String> id,
+      Value<String> reportId,
+      Value<String> service,
+      Value<String?> meterNumber,
+      Value<double?> reading,
+      Value<bool> notPresent,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+final class $$InspectionMetersTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $InspectionMetersTable, InspectionMeter> {
+  $$InspectionMetersTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $InspectionReportsTable _reportIdTable(_$AppDatabase db) => db
+      .inspectionReports
+      .createAlias('inspection_meters__report_id__inspection_reports__id');
+
+  $$InspectionReportsTableProcessedTableManager get reportId {
+    final $_column = $_itemColumn<String>('report_id')!;
+
+    final manager = $$InspectionReportsTableTableManager(
+      $_db,
+      $_db.inspectionReports,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_reportIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$InspectionMediaItemsTable, List<InspectionMedia>>
+  _inspectionMediaItemsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.inspectionMediaItems,
+        aliasName: 'inspection_meters__id__inspection_media__meter_id',
+      );
+
+  $$InspectionMediaItemsTableProcessedTableManager
+  get inspectionMediaItemsRefs {
+    final manager = $$InspectionMediaItemsTableTableManager(
+      $_db,
+      $_db.inspectionMediaItems,
+    ).filter((f) => f.meterId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _inspectionMediaItemsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$InspectionMetersTableFilterComposer
+    extends Composer<_$AppDatabase, $InspectionMetersTable> {
+  $$InspectionMetersTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get service => $composableBuilder(
+    column: $table.service,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get meterNumber => $composableBuilder(
+    column: $table.meterNumber,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get reading => $composableBuilder(
+    column: $table.reading,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get notPresent => $composableBuilder(
+    column: $table.notPresent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$InspectionReportsTableFilterComposer get reportId {
+    final $$InspectionReportsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.reportId,
+      referencedTable: $db.inspectionReports,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$InspectionReportsTableFilterComposer(
+            $db: $db,
+            $table: $db.inspectionReports,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> inspectionMediaItemsRefs(
+    Expression<bool> Function($$InspectionMediaItemsTableFilterComposer f) f,
+  ) {
+    final $$InspectionMediaItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.inspectionMediaItems,
+      getReferencedColumn: (t) => t.meterId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$InspectionMediaItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.inspectionMediaItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$InspectionMetersTableOrderingComposer
+    extends Composer<_$AppDatabase, $InspectionMetersTable> {
+  $$InspectionMetersTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get service => $composableBuilder(
+    column: $table.service,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get meterNumber => $composableBuilder(
+    column: $table.meterNumber,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get reading => $composableBuilder(
+    column: $table.reading,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get notPresent => $composableBuilder(
+    column: $table.notPresent,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$InspectionReportsTableOrderingComposer get reportId {
+    final $$InspectionReportsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.reportId,
+      referencedTable: $db.inspectionReports,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$InspectionReportsTableOrderingComposer(
+            $db: $db,
+            $table: $db.inspectionReports,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$InspectionMetersTableAnnotationComposer
+    extends Composer<_$AppDatabase, $InspectionMetersTable> {
+  $$InspectionMetersTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get service =>
+      $composableBuilder(column: $table.service, builder: (column) => column);
+
+  GeneratedColumn<String> get meterNumber => $composableBuilder(
+    column: $table.meterNumber,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get reading =>
+      $composableBuilder(column: $table.reading, builder: (column) => column);
+
+  GeneratedColumn<bool> get notPresent => $composableBuilder(
+    column: $table.notPresent,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  $$InspectionReportsTableAnnotationComposer get reportId {
+    final $$InspectionReportsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.reportId,
+          referencedTable: $db.inspectionReports,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$InspectionReportsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.inspectionReports,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+
+  Expression<T> inspectionMediaItemsRefs<T extends Object>(
+    Expression<T> Function($$InspectionMediaItemsTableAnnotationComposer a) f,
+  ) {
+    final $$InspectionMediaItemsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.inspectionMediaItems,
+          getReferencedColumn: (t) => t.meterId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$InspectionMediaItemsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.inspectionMediaItems,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+}
+
+class $$InspectionMetersTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $InspectionMetersTable,
+          InspectionMeter,
+          $$InspectionMetersTableFilterComposer,
+          $$InspectionMetersTableOrderingComposer,
+          $$InspectionMetersTableAnnotationComposer,
+          $$InspectionMetersTableCreateCompanionBuilder,
+          $$InspectionMetersTableUpdateCompanionBuilder,
+          (InspectionMeter, $$InspectionMetersTableReferences),
+          InspectionMeter,
+          PrefetchHooks Function({bool reportId, bool inspectionMediaItemsRefs})
+        > {
+  $$InspectionMetersTableTableManager(
+    _$AppDatabase db,
+    $InspectionMetersTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$InspectionMetersTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$InspectionMetersTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$InspectionMetersTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> reportId = const Value.absent(),
+                Value<String> service = const Value.absent(),
+                Value<String?> meterNumber = const Value.absent(),
+                Value<double?> reading = const Value.absent(),
+                Value<bool> notPresent = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => InspectionMetersCompanion(
+                id: id,
+                reportId: reportId,
+                service: service,
+                meterNumber: meterNumber,
+                reading: reading,
+                notPresent: notPresent,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String reportId,
+                required String service,
+                Value<String?> meterNumber = const Value.absent(),
+                Value<double?> reading = const Value.absent(),
+                Value<bool> notPresent = const Value.absent(),
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => InspectionMetersCompanion.insert(
+                id: id,
+                reportId: reportId,
+                service: service,
+                meterNumber: meterNumber,
+                reading: reading,
+                notPresent: notPresent,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$InspectionMetersTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({reportId = false, inspectionMediaItemsRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (inspectionMediaItemsRefs) db.inspectionMediaItems,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (reportId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.reportId,
+                                    referencedTable:
+                                        $$InspectionMetersTableReferences
+                                            ._reportIdTable(db),
+                                    referencedColumn:
+                                        $$InspectionMetersTableReferences
+                                            ._reportIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (inspectionMediaItemsRefs)
+                        await $_getPrefetchedData<
+                          InspectionMeter,
+                          $InspectionMetersTable,
+                          InspectionMedia
+                        >(
+                          currentTable: table,
+                          referencedTable: $$InspectionMetersTableReferences
+                              ._inspectionMediaItemsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$InspectionMetersTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).inspectionMediaItemsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.meterId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$InspectionMetersTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $InspectionMetersTable,
+      InspectionMeter,
+      $$InspectionMetersTableFilterComposer,
+      $$InspectionMetersTableOrderingComposer,
+      $$InspectionMetersTableAnnotationComposer,
+      $$InspectionMetersTableCreateCompanionBuilder,
+      $$InspectionMetersTableUpdateCompanionBuilder,
+      (InspectionMeter, $$InspectionMetersTableReferences),
+      InspectionMeter,
       PrefetchHooks Function({bool reportId, bool inspectionMediaItemsRefs})
     >;
 typedef $$InspectionMediaItemsTableCreateCompanionBuilder =
@@ -3977,6 +7119,9 @@ typedef $$InspectionMediaItemsTableCreateCompanionBuilder =
       Value<DateTime?> uploadedAt,
       Value<int> attempts,
       Value<String?> lastError,
+      Value<String?> itemId,
+      Value<String?> meterId,
+      Value<String?> shotSlot,
       required DateTime createdAt,
       required DateTime updatedAt,
       Value<int> rowid,
@@ -4006,6 +7151,9 @@ typedef $$InspectionMediaItemsTableUpdateCompanionBuilder =
       Value<DateTime?> uploadedAt,
       Value<int> attempts,
       Value<String?> lastError,
+      Value<String?> itemId,
+      Value<String?> meterId,
+      Value<String?> shotSlot,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<int> rowid,
@@ -4054,6 +7202,42 @@ final class $$InspectionMediaItemsTableReferences
       $_db.inspectionAreas,
     ).filter((f) => f.id.sqlEquals($_column));
     final item = $_typedResult.readTableOrNull(_areaIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $InspectionItemsTable _itemIdTable(_$AppDatabase db) => db
+      .inspectionItems
+      .createAlias('inspection_media__item_id__inspection_items__id');
+
+  $$InspectionItemsTableProcessedTableManager? get itemId {
+    final $_column = $_itemColumn<String>('item_id');
+    if ($_column == null) return null;
+    final manager = $$InspectionItemsTableTableManager(
+      $_db,
+      $_db.inspectionItems,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_itemIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $InspectionMetersTable _meterIdTable(_$AppDatabase db) => db
+      .inspectionMeters
+      .createAlias('inspection_media__meter_id__inspection_meters__id');
+
+  $$InspectionMetersTableProcessedTableManager? get meterId {
+    final $_column = $_itemColumn<String>('meter_id');
+    if ($_column == null) return null;
+    final manager = $$InspectionMetersTableTableManager(
+      $_db,
+      $_db.inspectionMeters,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_meterIdTable($_db));
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
@@ -4175,6 +7359,11 @@ class $$InspectionMediaItemsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get shotSlot => $composableBuilder(
+    column: $table.shotSlot,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnFilters(column),
@@ -4222,6 +7411,52 @@ class $$InspectionMediaItemsTableFilterComposer
           }) => $$InspectionAreasTableFilterComposer(
             $db: $db,
             $table: $db.inspectionAreas,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$InspectionItemsTableFilterComposer get itemId {
+    final $$InspectionItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.itemId,
+      referencedTable: $db.inspectionItems,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$InspectionItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.inspectionItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$InspectionMetersTableFilterComposer get meterId {
+    final $$InspectionMetersTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.meterId,
+      referencedTable: $db.inspectionMeters,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$InspectionMetersTableFilterComposer(
+            $db: $db,
+            $table: $db.inspectionMeters,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -4346,6 +7581,11 @@ class $$InspectionMediaItemsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get shotSlot => $composableBuilder(
+    column: $table.shotSlot,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -4393,6 +7633,52 @@ class $$InspectionMediaItemsTableOrderingComposer
           }) => $$InspectionAreasTableOrderingComposer(
             $db: $db,
             $table: $db.inspectionAreas,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$InspectionItemsTableOrderingComposer get itemId {
+    final $$InspectionItemsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.itemId,
+      referencedTable: $db.inspectionItems,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$InspectionItemsTableOrderingComposer(
+            $db: $db,
+            $table: $db.inspectionItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$InspectionMetersTableOrderingComposer get meterId {
+    final $$InspectionMetersTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.meterId,
+      referencedTable: $db.inspectionMeters,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$InspectionMetersTableOrderingComposer(
+            $db: $db,
+            $table: $db.inspectionMeters,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -4483,6 +7769,9 @@ class $$InspectionMediaItemsTableAnnotationComposer
   GeneratedColumn<String> get lastError =>
       $composableBuilder(column: $table.lastError, builder: (column) => column);
 
+  GeneratedColumn<String> get shotSlot =>
+      $composableBuilder(column: $table.shotSlot, builder: (column) => column);
+
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
@@ -4535,6 +7824,52 @@ class $$InspectionMediaItemsTableAnnotationComposer
     );
     return composer;
   }
+
+  $$InspectionItemsTableAnnotationComposer get itemId {
+    final $$InspectionItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.itemId,
+      referencedTable: $db.inspectionItems,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$InspectionItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.inspectionItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$InspectionMetersTableAnnotationComposer get meterId {
+    final $$InspectionMetersTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.meterId,
+      referencedTable: $db.inspectionMeters,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$InspectionMetersTableAnnotationComposer(
+            $db: $db,
+            $table: $db.inspectionMeters,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$InspectionMediaItemsTableTableManager
@@ -4550,7 +7885,12 @@ class $$InspectionMediaItemsTableTableManager
           $$InspectionMediaItemsTableUpdateCompanionBuilder,
           (InspectionMedia, $$InspectionMediaItemsTableReferences),
           InspectionMedia,
-          PrefetchHooks Function({bool reportId, bool areaId})
+          PrefetchHooks Function({
+            bool reportId,
+            bool areaId,
+            bool itemId,
+            bool meterId,
+          })
         > {
   $$InspectionMediaItemsTableTableManager(
     _$AppDatabase db,
@@ -4596,6 +7936,9 @@ class $$InspectionMediaItemsTableTableManager
                 Value<DateTime?> uploadedAt = const Value.absent(),
                 Value<int> attempts = const Value.absent(),
                 Value<String?> lastError = const Value.absent(),
+                Value<String?> itemId = const Value.absent(),
+                Value<String?> meterId = const Value.absent(),
+                Value<String?> shotSlot = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -4623,6 +7966,9 @@ class $$InspectionMediaItemsTableTableManager
                 uploadedAt: uploadedAt,
                 attempts: attempts,
                 lastError: lastError,
+                itemId: itemId,
+                meterId: meterId,
+                shotSlot: shotSlot,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 rowid: rowid,
@@ -4652,6 +7998,9 @@ class $$InspectionMediaItemsTableTableManager
                 Value<DateTime?> uploadedAt = const Value.absent(),
                 Value<int> attempts = const Value.absent(),
                 Value<String?> lastError = const Value.absent(),
+                Value<String?> itemId = const Value.absent(),
+                Value<String?> meterId = const Value.absent(),
+                Value<String?> shotSlot = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<int> rowid = const Value.absent(),
@@ -4679,6 +8028,9 @@ class $$InspectionMediaItemsTableTableManager
                 uploadedAt: uploadedAt,
                 attempts: attempts,
                 lastError: lastError,
+                itemId: itemId,
+                meterId: meterId,
+                shotSlot: shotSlot,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 rowid: rowid,
@@ -4691,64 +8043,100 @@ class $$InspectionMediaItemsTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({reportId = false, areaId = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [],
-              addJoins:
-                  <
-                    T extends TableManagerState<
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic
-                    >
-                  >(state) {
-                    if (reportId) {
-                      state =
-                          state.withJoin(
-                                currentTable: table,
-                                currentColumn: table.reportId,
-                                referencedTable:
-                                    $$InspectionMediaItemsTableReferences
-                                        ._reportIdTable(db),
-                                referencedColumn:
-                                    $$InspectionMediaItemsTableReferences
-                                        ._reportIdTable(db)
-                                        .id,
-                              )
-                              as T;
-                    }
-                    if (areaId) {
-                      state =
-                          state.withJoin(
-                                currentTable: table,
-                                currentColumn: table.areaId,
-                                referencedTable:
-                                    $$InspectionMediaItemsTableReferences
-                                        ._areaIdTable(db),
-                                referencedColumn:
-                                    $$InspectionMediaItemsTableReferences
-                                        ._areaIdTable(db)
-                                        .id,
-                              )
-                              as T;
-                    }
+          prefetchHooksCallback:
+              ({
+                reportId = false,
+                areaId = false,
+                itemId = false,
+                meterId = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (reportId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.reportId,
+                                    referencedTable:
+                                        $$InspectionMediaItemsTableReferences
+                                            ._reportIdTable(db),
+                                    referencedColumn:
+                                        $$InspectionMediaItemsTableReferences
+                                            ._reportIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
+                        if (areaId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.areaId,
+                                    referencedTable:
+                                        $$InspectionMediaItemsTableReferences
+                                            ._areaIdTable(db),
+                                    referencedColumn:
+                                        $$InspectionMediaItemsTableReferences
+                                            ._areaIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
+                        if (itemId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.itemId,
+                                    referencedTable:
+                                        $$InspectionMediaItemsTableReferences
+                                            ._itemIdTable(db),
+                                    referencedColumn:
+                                        $$InspectionMediaItemsTableReferences
+                                            ._itemIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
+                        if (meterId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.meterId,
+                                    referencedTable:
+                                        $$InspectionMediaItemsTableReferences
+                                            ._meterIdTable(db),
+                                    referencedColumn:
+                                        $$InspectionMediaItemsTableReferences
+                                            ._meterIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
 
-                    return state;
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [];
                   },
-              getPrefetchedDataCallback: (items) async {
-                return [];
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -4765,7 +8153,12 @@ typedef $$InspectionMediaItemsTableProcessedTableManager =
       $$InspectionMediaItemsTableUpdateCompanionBuilder,
       (InspectionMedia, $$InspectionMediaItemsTableReferences),
       InspectionMedia,
-      PrefetchHooks Function({bool reportId, bool areaId})
+      PrefetchHooks Function({
+        bool reportId,
+        bool areaId,
+        bool itemId,
+        bool meterId,
+      })
     >;
 
 class $AppDatabaseManager {
@@ -4775,6 +8168,10 @@ class $AppDatabaseManager {
       $$InspectionReportsTableTableManager(_db, _db.inspectionReports);
   $$InspectionAreasTableTableManager get inspectionAreas =>
       $$InspectionAreasTableTableManager(_db, _db.inspectionAreas);
+  $$InspectionItemsTableTableManager get inspectionItems =>
+      $$InspectionItemsTableTableManager(_db, _db.inspectionItems);
+  $$InspectionMetersTableTableManager get inspectionMeters =>
+      $$InspectionMetersTableTableManager(_db, _db.inspectionMeters);
   $$InspectionMediaItemsTableTableManager get inspectionMediaItems =>
       $$InspectionMediaItemsTableTableManager(_db, _db.inspectionMediaItems);
 }

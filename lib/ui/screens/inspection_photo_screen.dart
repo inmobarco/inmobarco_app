@@ -35,11 +35,9 @@ class _InspectionPhotoScreenState extends State<InspectionPhotoScreen>
   late final InspectionProvider _provider;
   final _captionController = TextEditingController();
   StreamSubscription<InspectionReport?>? _reportSub;
-  StreamSubscription<List<InspectionArea>>? _areasSub;
   StreamSubscription<List<InspectionPhoto>>? _photosSub;
 
   InspectionReport? _report;
-  List<InspectionArea> _areas = const [];
   InspectionPhoto? _photo;
   bool _loaded = false;
   bool _captionInitialized = false;
@@ -55,9 +53,6 @@ class _InspectionPhotoScreenState extends State<InspectionPhotoScreen>
     _provider = context.read<InspectionProvider>();
     _reportSub = _provider.watchReport(widget.reportId).listen((report) {
       if (mounted) setState(() => _report = report);
-    });
-    _areasSub = _provider.watchAreas(widget.reportId).listen((areas) {
-      if (mounted) setState(() => _areas = areas);
     });
     _photosSub = _provider.watchPhotos(widget.reportId).listen(_onPhotos);
     _provider.ensureReady().then((_) {
@@ -98,7 +93,6 @@ class _InspectionPhotoScreenState extends State<InspectionPhotoScreen>
     WidgetsBinding.instance.removeObserver(this);
     _flushCaption();
     _reportSub?.cancel();
-    _areasSub?.cancel();
     _photosSub?.cancel();
     _captionController.dispose();
     super.dispose();
@@ -155,48 +149,6 @@ class _InspectionPhotoScreenState extends State<InspectionPhotoScreen>
     }
   }
 
-  Future<void> _move() async {
-    final photo = _photo;
-    if (photo == null) return;
-    final target = await showModalBottomSheet<InspectionArea>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(
-                'Mover a la sección',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-              ),
-            ),
-            for (final area in _areas)
-              if (area.id != photo.area.id)
-                ListTile(
-                  leading: Icon(inspectionAreaIcon(area.areaType)),
-                  title: Text(area.displayName),
-                  onTap: () => Navigator.pop(context, area),
-                ),
-          ],
-        ),
-      ),
-    );
-    if (target == null || !mounted) return;
-    await _flushCaption();
-    try {
-      await _provider.movePhoto(widget.mediaId, target.id);
-      _showMessage('Foto movida a ${target.displayName}');
-    } on InspectionException catch (e) {
-      _showMessage(InspectionProvider.describe(e));
-    } catch (e) {
-      debugPrint('⚠️ Error moviendo la foto del inventario: $e');
-      _showMessage('No se pudo mover la foto.');
-    }
-  }
-
   void _showMessage(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -212,12 +164,6 @@ class _InspectionPhotoScreenState extends State<InspectionPhotoScreen>
       appBar: AppBar(
         title: Text(photo?.label ?? 'Foto'),
         actions: [
-          if (photo != null && _isDraft && _areas.length > 1)
-            IconButton(
-              tooltip: 'Mover a otra sección',
-              icon: const Icon(Icons.drive_file_move_outline),
-              onPressed: _move,
-            ),
           if (photo != null && _isDraft)
             IconButton(
               tooltip: 'Eliminar foto',

@@ -77,10 +77,25 @@ class InspectionConstants {
   static const int minFreeBytesPerPhoto = 30 * 1024 * 1024;
 }
 
-/// Valores de `inspection_reports.report_type`.
-class InspectionReportType {
-  InspectionReportType._();
-  static const String moveIn = 'move_in';
+/// Tipo de diligencia (`inspection_reports.report_type`). Lo elige el asesor
+/// al crear el inventario.
+///
+/// La API de sincronización acepta por ahora solo `move_in`.
+enum InspectionReportType {
+  moveIn('move_in', 'Entrega al arrendatario'),
+  moveOut('move_out', 'Recepción del inmueble');
+
+  const InspectionReportType(this.value, this.label);
+
+  final String value;
+  final String label;
+
+  static InspectionReportType? fromValue(String? value) {
+    for (final t in values) {
+      if (t.value == value) return t;
+    }
+    return null;
+  }
 }
 
 /// Valores de `inspection_reports.status`.
@@ -131,9 +146,8 @@ class InspectionAreaType {
 class InspectionAreaCatalog {
   InspectionAreaCatalog._();
 
-  /// Sección única de los inventarios hechos en la etapa 1. Ya no se crea,
-  /// pero esos inventarios la siguen mostrando. Sus fotos se etiquetan
-  /// `foto_N`.
+  /// Entrada, llaves y contadores. Va primero en todo inventario y no se
+  /// agrega otra. Sus fotos se etiquetan `foto_N`.
   static const general = InspectionAreaType(
     slug: 'general',
     name: 'General',
@@ -143,6 +157,7 @@ class InspectionAreaCatalog {
   /// Prefijo de etiqueta de la sección `general`.
   static const String generalLabelPrefix = 'foto';
 
+  /// Secciones que el asesor puede agregar (todas menos [general]).
   static const List<InspectionAreaType> sections = [
     InspectionAreaType(slug: 'cocina', name: 'Cocina', isRequired: true),
     InspectionAreaType(slug: 'bano', name: 'Baño', isRequired: true),
@@ -155,13 +170,15 @@ class InspectionAreaCatalog {
     InspectionAreaType(slug: 'estudio', name: 'Estudio'),
   ];
 
-  /// Secciones con las que se crea un inventario nuevo, en este orden.
+  /// Secciones con las que se crea un inventario nuevo, en este orden:
+  /// General, Cocina, Baño, Sala.
   static List<InspectionAreaType> get requiredSections => [
+    general,
     for (final s in sections)
       if (s.isRequired) s,
   ];
 
-  /// Tipo del catálogo con ese slug, o null (`general` no está: no se agrega).
+  /// Tipo agregable con ese slug, o null (`general` no está: no se agrega).
   static InspectionAreaType? find(String slug) {
     for (final s in sections) {
       if (s.slug == slug) return s;

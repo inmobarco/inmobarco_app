@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import '../../core/constants/inspection_checklist.dart';
 import '../../core/constants/inspection_constants.dart';
 import '../../data/local/app_database.dart';
 import '../../data/local/daos/inspection_dao.dart';
@@ -118,9 +119,11 @@ class InspectionProvider extends ChangeNotifier {
 
   Future<String> createReport({
     required int advisorId,
+    required InspectionReportType reportType,
     required InspectionPropertySelection property,
   }) => _dao.createReport(
     advisorId: advisorId,
+    reportType: reportType,
     propertyLabel: property.label,
     propertyIdWasi: property.wasiId,
     propertyReference: property.reference,
@@ -146,9 +149,32 @@ class InspectionProvider extends ChangeNotifier {
   Future<void> saveGeneralNotes(String reportId, String text) =>
       _ignoreIfLocked(() => _dao.updateGeneralNotes(reportId, text));
 
+  /// Todo el inventario, actualizado con cada cambio.
+  Stream<InspectionSnapshot?> watchSnapshot(String reportId) =>
+      _dao.watchSnapshot(reportId);
+
+  /// Agrega lo que le falte del checklist a un borrador. Se llama al abrir
+  /// el editor.
+  Future<void> ensureChecklist(String reportId) =>
+      _dao.ensureChecklist(reportId);
+
+  Future<void> setReportType(String reportId, InspectionReportType type) =>
+      _ignoreIfLocked(() => _dao.setReportType(reportId, type));
+
+  Future<void> saveContractNumber(String reportId, String text) =>
+      _ignoreIfLocked(() => _dao.updateContractNumber(reportId, text));
+
+  Future<void> setAccessCount(
+    String reportId,
+    InspectionAccessField field,
+    int? count,
+  ) => _ignoreIfLocked(() => _dao.updateAccessCount(reportId, field, count));
+
+  Future<void> saveAccessNotes(String reportId, String text) =>
+      _ignoreIfLocked(() => _dao.updateAccessNotes(reportId, text));
+
   /// Espera a que se guarden las fotos en cola y finaliza. Lanza
-  /// [InspectionException] si falta el inmueble o alguna sección obligatoria
-  /// no tiene fotos.
+  /// [InspectionException] con [InspectionError.incomplete] y lo que falta.
   Future<void> complete(String reportId) async {
     await waitUntilSaved(reportId);
     await _dao.completeReport(reportId);
@@ -207,6 +233,33 @@ class InspectionProvider extends ChangeNotifier {
 
   Future<void> saveAreaNotes(String areaId, String text) =>
       _ignoreIfLocked(() => _dao.updateAreaNotes(areaId, text));
+
+  // ---------------------------------------------------------------------------
+  // Checklist y contadores
+  // ---------------------------------------------------------------------------
+
+  /// Null deja el elemento sin revisar.
+  Future<void> setItemCondition(
+    String itemId,
+    InspectionCondition? condition,
+  ) => _ignoreIfLocked(() => _dao.setItemCondition(itemId, condition));
+
+  Future<void> saveItemNotes(String itemId, String text) =>
+      _ignoreIfLocked(() => _dao.updateItemNotes(itemId, text));
+
+  /// "Todo en buen estado". Retorna cuántos elementos marcó.
+  Future<int> markAllGood(String areaId) => _dao.markAllGood(areaId);
+
+  Future<void> saveMeterNumber(String meterId, String text) =>
+      _ignoreIfLocked(() => _dao.updateMeterNumber(meterId, text));
+
+  /// Lanza [ArgumentError] si la lectura no es válida
+  /// ([InspectionLimits.isValidReading]).
+  Future<void> saveMeterReading(String meterId, double? reading) =>
+      _ignoreIfLocked(() => _dao.updateMeterReading(meterId, reading));
+
+  Future<void> setMeterNotPresent(String meterId, bool notPresent) =>
+      _ignoreIfLocked(() => _dao.setMeterNotPresent(meterId, notPresent));
 
   /// Saca de la cola sus fotos, borra la sección y sus fotos, y luego sus
   /// archivos. Lanza [InspectionException] si la sección es obligatoria.
@@ -321,10 +374,6 @@ class InspectionProvider extends ChangeNotifier {
     final media = await _dao.deletePhoto(mediaId);
     await _media.deleteFile(media.localPath);
   }
-
-  /// Pasa la foto al final de otra sección del mismo inventario.
-  Future<void> movePhoto(String mediaId, String areaId) =>
-      _dao.movePhoto(mediaId, areaId);
 
   // ---------------------------------------------------------------------------
   // Cola de fotos
@@ -470,15 +519,17 @@ class InspectionProvider extends ChangeNotifier {
     super.dispose();
   }
 
-  /// Mensaje para el asesor, con las secciones que falten si las hay.
-  static String describe(InspectionException e) =>
-      messageFor(e.error, areaNames: e.areaNames);
+  /// Mensaje para el asesor; con [InspectionError.incomplete], lo que falta.
+  static String describe(InspectionException e) {
+    final lines = e.validation?.summary() ?? const <String>[];
+    if (e.error != InspectionError.incomplete || lines.isEmpty) {
+      return messageFor(e.error);
+    }
+    return 'Falta para finalizar:\n${lines.join('\n')}';
+  }
 
   /// Mensaje para el asesor.
-  static String messageFor(
-    InspectionError error, {
-    List<String> areaNames = const [],
-  }) => switch (error) {
+  static String messageFor(InspectionError error) => switch (error) {
     InspectionError.notFound => 'El inventario ya no existe.',
     InspectionError.notDraft =>
       'El inventario está finalizado. Reábrelo para editarlo.',
@@ -487,16 +538,12 @@ class InspectionProvider extends ChangeNotifier {
       'El inventario ya se sincronizó y no se puede reabrir.',
     InspectionError.photoLimit =>
       'Llegaste al límite de ${InspectionConstants.maxPhotosPerReport} fotos.',
-    InspectionError.missingProperty => 'Elige el inmueble antes de finalizar.',
-    InspectionError.noPhotos => 'Toma al menos una foto antes de finalizar.',
-    InspectionError.requiredAreaEmpty =>
-      areaNames.isEmpty
-          ? 'Cada sección obligatoria necesita al menos una foto.'
-          : areaNames.length == 1
-          ? 'Falta al menos una foto en ${areaNames.single}.'
-          : 'Falta al menos una foto en: ${areaNames.join(', ')}.',
+    InspectionError.areaLimit =>
+      'Llegaste al límite de ${InspectionLimits.maxAreasPerReport} secciones.',
+    InspectionError.incomplete => 'Al inventario le falta información.',
     InspectionError.requiredAreaLocked =>
       'Las secciones obligatorias no se pueden eliminar.',
+    InspectionError.shotTaken => 'Esa toma ya tiene foto.',
   };
 
   /// Mensaje cuando el teléfono no tiene espacio para seguir.
