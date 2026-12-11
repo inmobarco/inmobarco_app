@@ -62,7 +62,8 @@ class InspectionReportSummary {
   final InspectionReport report;
   final int photoCount;
 
-  /// Lo que ocupan sus fotos en el teléfono.
+  /// Lo que ocupan sus fotos en el teléfono: 0 si ya se entregó (sus
+  /// fotos se borraron).
   final int sizeBytes;
 }
 
@@ -154,11 +155,14 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
     return query.watch().map(
       (rows) => [
         for (final row in rows)
-          InspectionReportSummary(
-            report: row.readTable(inspectionReports),
-            photoCount: row.read(photoCount) ?? 0,
-            sizeBytes: row.read(sizeBytes) ?? 0,
-          ),
+          if (row.readTable(inspectionReports) case final report)
+            InspectionReportSummary(
+              report: report,
+              photoCount: row.read(photoCount) ?? 0,
+              sizeBytes: report.syncStatus == InspectionSyncStatus.submitted
+                  ? 0
+                  : row.read(sizeBytes) ?? 0,
+            ),
       ],
     );
   }

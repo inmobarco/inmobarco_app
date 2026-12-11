@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/inspection_checklist.dart';
+import '../../core/constants/inspection_constants.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/local/daos/inspection_dao.dart';
 import '../providers/inspection_provider.dart';
@@ -225,21 +226,33 @@ class _InspectionPhotoScreenState extends State<InspectionPhotoScreen>
                       child: Image.file(
                         _provider.fileFor(photo.media.localPath),
                         fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) => const Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.broken_image_outlined,
-                              size: 56,
-                              color: AppColors.gray,
-                            ),
-                            SizedBox(height: 8),
-                            Text(
-                              'Foto dañada: no se encontró el archivo.',
-                              style: TextStyle(color: AppColors.gray),
-                            ),
-                          ],
-                        ),
+                        errorBuilder: (_, _, _) {
+                          final delivered =
+                              photo.media.uploadStatus ==
+                              InspectionUploadStatus.confirmed;
+                          return Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                delivered
+                                    ? Icons.cloud_done_outlined
+                                    : Icons.broken_image_outlined,
+                                size: 56,
+                                color: AppColors.gray,
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                delivered
+                                    ? 'Foto entregada: está en el servidor, '
+                                          'ya no en el teléfono.'
+                                    : 'Foto dañada: no se encontró el '
+                                          'archivo.',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(color: AppColors.gray),
+                              ),
+                            ],
+                          );
+                        },
                       ),
                     ),
                   ),

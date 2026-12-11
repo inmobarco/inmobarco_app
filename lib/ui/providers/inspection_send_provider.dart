@@ -67,13 +67,17 @@ class InspectionSendProvider extends ChangeNotifier
 
   bool isSending(String reportId) => _sendingReportId == reportId;
 
-  /// "Enviar": lo pone en cola y lo intenta ya. Lanza [InspectionException]
-  /// si no está finalizado o ya se entregó.
+  /// "Enviar": lo pone en cola y arranca el envío, sin esperarlo ([idle]
+  /// termina cuando la cola se detiene). Lanza [InspectionException] si no
+  /// está finalizado o ya se entregó.
   Future<void> requestSend(String reportId) async {
     await _dao.queueForSend(reportId);
     _manual.add(reportId);
-    await sendPending();
+    unawaited(sendPending());
   }
+
+  /// Termina cuando no hay envío en curso.
+  Future<void> get idle => _run ?? Future.value();
 
   /// Envía lo que esté en cola y ya toque. Si ya hay un envío en curso,
   /// se vuelve a revisar la cola cuando termine.

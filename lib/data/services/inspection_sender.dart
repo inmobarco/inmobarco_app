@@ -33,7 +33,8 @@ enum InspectionSendResult {
   stopped,
 }
 
-/// Fotos que el servidor ya tiene, de [total].
+/// Fotos que ya subieron, de [total]. Avanza con cada foto: cuenta también
+/// las del lote en curso que el servidor todavía no confirma.
 class InspectionSendProgress {
   const InspectionSendProgress(this.confirmed, this.total);
   final int confirmed;
@@ -255,6 +256,7 @@ class InspectionSender {
             rethrow;
           }
           uploaded.add(target.mediaId);
+          run.report(pending, inFlight: uploaded.length);
         }
       } finally {
         // Lo que alcanzó a subir se confirma aunque el lote se corte, para
@@ -376,8 +378,10 @@ class _Run {
     if (_isCancelled?.call() ?? false) throw const _Cancelled();
   }
 
-  void report(Set<String> pending) =>
-      _onProgress?.call(InspectionSendProgress(total - pending.length, total));
+  /// [inFlight]: subidas del lote en curso, todavía en [pending].
+  void report(Set<String> pending, {int inFlight = 0}) => _onProgress?.call(
+    InspectionSendProgress(total - pending.length + inFlight, total),
+  );
 }
 
 class _Cancelled implements Exception {

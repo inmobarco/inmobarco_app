@@ -8,9 +8,11 @@ import 'package:inmobarco_app/data/local/app_database.dart';
 import 'package:inmobarco_app/data/local/daos/inspection_dao.dart';
 import 'package:inmobarco_app/domain/models/inspection_property.dart';
 import 'package:inmobarco_app/ui/providers/inspection_provider.dart';
+import 'package:inmobarco_app/ui/providers/inspection_send_provider.dart';
 import 'package:provider/provider.dart';
 
 import 'fake_inspection_media.dart';
+import 'fake_inspection_sender.dart';
 import 'inspection_fill.dart';
 
 /// Base en memoria, provider y utilidades para probar las pantallas del
@@ -27,11 +29,21 @@ class InspectionWidgetHarness {
     );
     dao = db.inspectionDao;
     provider = InspectionProvider(dao: dao, media: FakeInspectionMedia());
+    sender = FakeInspectionSender(dao);
+    // Sin startListening: solo envía con "Enviar".
+    sendProvider = InspectionSendProvider(
+      dao: dao,
+      sender: sender,
+      advisorId: () => 7,
+      hasSession: () async => true,
+    );
   }
 
   late final AppDatabase db;
   late final InspectionDao dao;
   late final InspectionProvider provider;
+  late final FakeInspectionSender sender;
+  late final InspectionSendProvider sendProvider;
   late String reportId;
   var _mediaSeq = 0;
 
@@ -114,8 +126,11 @@ class InspectionWidgetHarness {
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      ChangeNotifierProvider.value(
-        value: provider,
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: provider),
+          ChangeNotifierProvider.value(value: sendProvider),
+        ],
         child: MaterialApp(home: screen),
       ),
     );

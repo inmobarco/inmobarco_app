@@ -9,10 +9,13 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/colombia_time.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/local/daos/inspection_dao.dart';
+import '../../data/services/inspection_sender.dart';
 import '../providers/auth_provider.dart';
 import '../providers/inspection_provider.dart';
+import '../providers/inspection_send_provider.dart';
 import '../widgets/inspection_property_picker.dart';
 import '../widgets/inspection_report_type_picker.dart';
+import '../widgets/inspection_send_status.dart';
 import 'inspection_editor_screen.dart';
 
 /// Inventarios del asesor, guardados en el teléfono, con lo que ocupa cada
@@ -116,6 +119,7 @@ class _InspectionsScreenState extends State<InspectionsScreen> {
     final confirmed = await confirmDeleteInspection(
       context,
       photoCount: summary.photoCount,
+      delivered: summary.report.syncStatus == InspectionSyncStatus.submitted,
     );
     if (!confirmed || !mounted) return;
     await context.read<InspectionProvider>().deleteReport(summary.report.id);
@@ -198,23 +202,27 @@ class _InspectionsScreenState extends State<InspectionsScreen> {
   }
 }
 
-/// Confirmación de borrado, compartida con el editor.
+/// Confirmación de borrado, compartida con el editor. [delivered]: ya está
+/// en el servidor y sus fotos ya no están en el teléfono.
 Future<bool> confirmDeleteInspection(
   BuildContext context, {
   required int photoCount,
+  bool delivered = false,
 }) async {
   final photos = switch (photoCount) {
     0 => 'el inventario',
     1 => 'el inventario y su foto',
     _ => 'el inventario y sus $photoCount fotos',
   };
+  final message = delivered
+      ? 'Se borrará el registro de este teléfono. El inventario entregado '
+            'sigue en el servidor.'
+      : 'Se borrarán $photos del teléfono. Esta acción no se puede deshacer.';
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
       title: const Text('Eliminar inventario'),
-      content: Text(
-        'Se borrarán $photos del teléfono. Esta acción no se puede deshacer.',
-      ),
+      content: Text(message),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
@@ -242,7 +250,16 @@ class _ReportCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final report = summary.report;
-    final completed = report.status == InspectionStatus.completed;
+    final (sending, progress) = context
+        .select<InspectionSendProvider, (bool, InspectionSendProgress?)>(
+          (p) => p.isSending(report.id) ? (true, p.progress) : (false, null),
+        );
+    final stage = InspectionSendStage.of(report, sending: sending);
+    final error =
+        stage == InspectionSendStage.failed ||
+            stage == InspectionSendStage.retrying
+        ? report.syncError
+        : null;
     final reference = (report.propertyReference?.trim().isEmpty ?? true)
         ? null
         : report.propertyReference!.trim();
@@ -251,7 +268,9 @@ class _ReportCard extends StatelessWidget {
         report.unitLabel!,
       _dateFormat.format(colombiaWallTime(report.createdAt)),
       summary.photoCount == 1 ? '1 foto' : '${summary.photoCount} fotos',
-      formatBytes(summary.sizeBytes),
+      // Entregado: sus fotos ya no ocupan espacio aquí.
+      if (stage != InspectionSendStage.delivered)
+        formatBytes(summary.sizeBytes),
     ].join(' · ');
 
     return Card(
@@ -300,11 +319,30 @@ class _ReportCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    InspectionStatusChip(completed: completed),
+                    InspectionStatusChip(stage: stage),
+                    if (sending) ...[
+                      const SizedBox(height: 8),
+                      Padding(
+                        padding: const EdgeInsets.only(right: 12),
+                        child: InspectionSendProgressBar(progress: progress),
+                      ),
+                    ],
+                    if (error != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        error,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, color: stage.color),
+                      ),
+                    ],
                   ],
                 ),
               ),
               PopupMenuButton<String>(
+                tooltip: 'Opciones del inventario',
+                // Mientras se envía no se borra.
+                enabled: !sending,
                 onSelected: (_) => onDelete(),
                 itemBuilder: (_) => const [
                   PopupMenuItem(
@@ -322,31 +360,6 @@ class _ReportCard extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class InspectionStatusChip extends StatelessWidget {
-  const InspectionStatusChip({super.key, required this.completed});
-  final bool completed;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = completed ? AppColors.success : AppColors.warning;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Text(
-        completed ? 'Finalizado' : 'Borrador',
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: color,
         ),
       ),
     );

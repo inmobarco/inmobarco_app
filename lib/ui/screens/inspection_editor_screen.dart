@@ -11,11 +11,14 @@ import '../../core/utils/colombia_time.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/local/app_database.dart';
 import '../../data/local/daos/inspection_dao.dart';
+import '../../data/services/inspection_sender.dart';
 import '../providers/inspection_provider.dart';
+import '../providers/inspection_send_provider.dart';
 import '../widgets/inspection_area_icon.dart';
 import '../widgets/inspection_photo_tiles.dart';
 import '../widgets/inspection_property_picker.dart';
 import '../widgets/inspection_report_type_picker.dart';
+import '../widgets/inspection_send_status.dart';
 import 'inspection_area_screen.dart';
 import 'inspections_screen.dart';
 
@@ -312,8 +315,8 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
       builder: (context) => AlertDialog(
         title: const Text('Finalizar inventario'),
         content: const Text(
-          'El inventario quedará de solo lectura. Podrás reabrirlo mientras '
-          'no se haya sincronizado.',
+          'El inventario quedará de solo lectura y listo para enviar. '
+          'Podrás reabrirlo mientras no se haya entregado.',
         ),
         actions: [
           TextButton(
@@ -427,10 +430,51 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
     }
   }
 
+  /// "Enviar" y "Reintentar ahora": lo pone en cola y arranca el envío.
+  /// [confirm]: la primera vez explica qué pasa con las fotos.
+  Future<void> _send({required bool confirm}) async {
+    final snapshot = _snapshot;
+    if (snapshot == null) return;
+    if (confirm) {
+      var sizeBytes = 0;
+      for (final photo in snapshot.photos) {
+        sizeBytes += photo.media.sizeBytes;
+      }
+      final count = snapshot.photos.length;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Enviar inventario'),
+          content: Text(
+            'Se enviarán ${count == 1 ? '1 foto' : '$count fotos'} '
+            '(${formatBytes(sizeBytes)}), también con datos móviles. Si se '
+            'corta la conexión, se reintentará solo.\n\n'
+            'Cuando el servidor lo reciba, las fotos se borrarán de este '
+            'teléfono y el inventario ya no se podrá reabrir.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Enviar'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+    final sender = context.read<InspectionSendProvider>();
+    await _run(() => sender.requestSend(widget.reportId));
+  }
+
   Future<void> _delete() async {
     final confirmed = await confirmDeleteInspection(
       context,
       photoCount: _snapshot?.photos.length ?? 0,
+      delivered: _snapshot?.report.syncStatus == InspectionSyncStatus.submitted,
     );
     if (!confirmed || !mounted) return;
     _cancelPendingSaves();
@@ -500,6 +544,14 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
   @override
   Widget build(BuildContext context) {
     final snapshot = _snapshot;
+    final (sending, progress) = context
+        .select<InspectionSendProvider, (bool, InspectionSendProgress?)>(
+          (p) =>
+              p.isSending(widget.reportId) ? (true, p.progress) : (false, null),
+        );
+    final stage = snapshot == null
+        ? InspectionSendStage.draft
+        : InspectionSendStage.of(snapshot.report, sending: sending);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Inventario'),
@@ -508,7 +560,7 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
             IconButton(
               tooltip: 'Eliminar inventario',
               icon: const Icon(Icons.delete_outline),
-              onPressed: _busy ? null : _delete,
+              onPressed: _busy || sending ? null : _delete,
             ),
         ],
       ),
@@ -516,21 +568,23 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
           ? const Center(child: CircularProgressIndicator())
           : snapshot == null
           ? const Center(child: Text('El inventario ya no existe.'))
-          : _buildContent(snapshot),
-      bottomNavigationBar: snapshot == null
-          ? null
-          : _buildBottomBar(snapshot.report),
+          : _buildContent(snapshot, stage, progress),
+      bottomNavigationBar: snapshot == null ? null : _buildBottomBar(stage),
     );
   }
 
-  Widget _buildContent(InspectionSnapshot snapshot) {
+  Widget _buildContent(
+    InspectionSnapshot snapshot,
+    InspectionSendStage stage,
+    InspectionSendProgress? progress,
+  ) {
     final report = snapshot.report;
     final readOnly = !_isDraft || _busy;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
         if (!_isDraft) ...[
-          _buildCompletedBanner(report),
+          _buildSendCard(report, stage, progress),
           const SizedBox(height: 16),
         ],
         _buildPropertyCard(report, readOnly),
@@ -597,26 +651,84 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
     );
   }
 
-  Widget _buildCompletedBanner(InspectionReport report) {
-    final completedAt = report.completedAt;
+  /// Estado del envío de un inventario finalizado.
+  Widget _buildSendCard(
+    InspectionReport report,
+    InspectionSendStage stage,
+    InspectionSendProgress? progress,
+  ) {
+    String? date(DateTime? value) =>
+        value == null ? null : _dateFormat.format(colombiaWallTime(value));
+    final completedAt = date(report.completedAt);
+    final error = report.syncError;
+    final (String title, String message) = switch (stage) {
+      InspectionSendStage.delivered => (
+        date(report.syncedAt) == null
+            ? 'Entregado'
+            : 'Entregado el ${date(report.syncedAt)}',
+        'Las fotos ya no están en el teléfono: quedaron en el servidor.',
+      ),
+      InspectionSendStage.withdrawn => (
+        'Dado de baja',
+        'La oficina dio de baja este inventario; ya no se enviará.',
+      ),
+      InspectionSendStage.sending => (
+        'Enviando',
+        'Mantén la app abierta hasta que termine.',
+      ),
+      InspectionSendStage.queued => (
+        'En cola',
+        'Se enviará solo apenas haya conexión.',
+      ),
+      InspectionSendStage.retrying => (
+        'Se reintentará',
+        'No se pudo enviar: $error\nSe volverá a intentar solo.',
+      ),
+      InspectionSendStage.failed => (
+        'No se pudo enviar',
+        '$error\nReábrelo para corregirlo o vuelve a tocar "Enviar".',
+      ),
+      _ => (
+        completedAt == null ? 'Finalizado' : 'Finalizado el $completedAt',
+        'Solo lectura. Toca "Enviar" para entregarlo.',
+      ),
+    };
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.success.withValues(alpha: 0.1),
+        color: stage.color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.lock_outline, color: AppColors.success),
+          Icon(stage.icon, color: stage.color),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(
-              completedAt == null
-                  ? 'Inventario finalizado. Solo lectura.'
-                  : 'Finalizado el '
-                        '${_dateFormat.format(colombiaWallTime(completedAt))}. '
-                        'Solo lectura.',
-              style: const TextStyle(fontSize: 13, color: AppColors.textColor),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textColor,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  message,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textColor,
+                  ),
+                ),
+                if (stage == InspectionSendStage.sending) ...[
+                  const SizedBox(height: 8),
+                  InspectionSendProgressBar(progress: progress),
+                ],
+              ],
             ),
           ),
         ],
@@ -918,11 +1030,11 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
     ),
   ];
 
-  Widget _buildBottomBar(InspectionReport report) {
+  Widget _buildBottomBar(InspectionSendStage stage) {
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-        child: _isDraft ? _buildDraftActions() : _buildCompletedActions(report),
+        child: _isDraft ? _buildDraftActions() : _buildCompletedActions(stage),
       ),
     );
   }
@@ -949,19 +1061,50 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
     );
   }
 
-  Widget _buildCompletedActions(InspectionReport report) {
-    if (report.syncedAt != null) {
-      return const Text(
-        'Inventario sincronizado: ya no se puede reabrir.',
-        textAlign: TextAlign.center,
-        style: TextStyle(color: AppColors.textColor2),
-      );
-    }
-    return FilledButton.tonalIcon(
+  Widget _buildCompletedActions(InspectionSendStage stage) {
+    Widget reopen() => FilledButton.tonalIcon(
       onPressed: _busy ? null : _reopen,
       icon: const Icon(Icons.lock_open),
-      label: const Text('Reabrir para editar'),
+      label: const Text('Reabrir'),
     );
+    Widget send(String label, IconData icon, {required bool confirm}) =>
+        FilledButton.icon(
+          onPressed: _busy ? null : () => _send(confirm: confirm),
+          icon: Icon(icon),
+          label: Text(label),
+        );
+    Widget pair(Widget a, Widget b) => Row(
+      children: [
+        Expanded(child: a),
+        const SizedBox(width: 12),
+        Expanded(child: b),
+      ],
+    );
+    return switch (stage) {
+      InspectionSendStage.sending => FilledButton.icon(
+        onPressed: null,
+        icon: const SizedBox(
+          width: 18,
+          height: 18,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+        label: const Text('Enviando…'),
+      ),
+      InspectionSendStage.queued || InspectionSendStage.retrying => pair(
+        reopen(),
+        send('Reintentar ahora', Icons.refresh, confirm: false),
+      ),
+      InspectionSendStage.delivered ||
+      InspectionSendStage.withdrawn => const Text(
+        'Ya no se puede reabrir ni enviar.',
+        textAlign: TextAlign.center,
+        style: TextStyle(color: AppColors.textColor2),
+      ),
+      _ => pair(
+        reopen(),
+        send('Enviar', Icons.cloud_upload_outlined, confirm: true),
+      ),
+    };
   }
 }
 

@@ -10,43 +10,13 @@ import 'package:inmobarco_app/data/local/daos/inspection_dao.dart';
 import 'package:inmobarco_app/data/services/inspection_sender.dart';
 import 'package:inmobarco_app/ui/providers/inspection_send_provider.dart';
 
+import '../../helpers/fake_inspection_sender.dart';
 import '../../helpers/inspection_fill.dart';
-
-/// Registra los envíos y responde lo que se le diga; puede quedarse
-/// esperando a [gate].
-class _FakeSender implements InspectionSender {
-  _FakeSender(this.dao);
-
-  final InspectionDao dao;
-  final sent = <String>[];
-  final results = <String, InspectionSendResult>{};
-  Completer<void>? gate;
-
-  @override
-  Future<InspectionSendResult> send(
-    String reportId, {
-    required int advisorId,
-    bool Function()? isCancelled,
-    void Function(InspectionSendProgress progress)? onProgress,
-  }) async {
-    sent.add(reportId);
-    onProgress?.call(const InspectionSendProgress(1, 3));
-    await gate?.future;
-    if (isCancelled?.call() ?? false) return InspectionSendResult.stopped;
-    final result = results[reportId] ?? InspectionSendResult.submitted;
-    if (result == InspectionSendResult.submitted) {
-      await dao.markSubmitted(reportId, DateTime.utc(2026, 12, 10));
-    } else if (result == InspectionSendResult.retryLater) {
-      await dao.recordSyncFailure(reportId, 'Sin conexión con el servidor.');
-    }
-    return result;
-  }
-}
 
 void main() {
   late AppDatabase db;
   late InspectionDao dao;
-  late _FakeSender sender;
+  late FakeInspectionSender sender;
   late InspectionSendProvider provider;
   late DateTime now;
   int? advisor;
@@ -63,7 +33,7 @@ void main() {
       db,
       clock: () => now = now.add(const Duration(seconds: 1)),
     );
-    sender = _FakeSender(dao);
+    sender = FakeInspectionSender(dao);
     advisor = 7;
     session = true;
     sessionChanges = ValueNotifier(0);
@@ -105,6 +75,7 @@ void main() {
     provider.addListener(() => seen.add(provider.sendingReportId));
 
     await provider.requestSend(id);
+    await provider.idle;
 
     expect(sender.sent, [id]);
     expect((await report(id)).syncStatus, InspectionSyncStatus.submitted);
@@ -142,6 +113,7 @@ void main() {
     await dao.queueForSend(other);
     await dao.recordSyncFailure(other, 'Sin conexión con el servidor.');
     await provider.requestSend(other);
+    await provider.idle;
     expect(sender.sent, [id, other]);
   });
 

@@ -122,9 +122,15 @@ void main() {
         expect(headers.containsKey('Authorization'), isFalse);
         expect(headers['Content-Type'], 'image/jpeg');
       }
+      // Avanza foto a foto, sin retroceder.
       expect(progress.first.confirmed, 0);
       expect(progress.last.confirmed, total);
       expect(progress.last.total, total);
+      final steps = [for (final p in progress) p.confirmed];
+      expect(steps.toSet(), containsAll(List.generate(total + 1, (i) => i)));
+      for (var i = 1; i < steps.length; i++) {
+        expect(steps[i], greaterThanOrEqualTo(steps[i - 1]));
+      }
 
       // Las fotos del teléfono se borran; el registro queda.
       expect(await folder(id).exists(), isFalse);

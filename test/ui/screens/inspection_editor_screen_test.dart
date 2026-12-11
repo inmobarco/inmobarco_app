@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +7,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:inmobarco_app/core/constants/inspection_checklist.dart';
 import 'package:inmobarco_app/core/constants/inspection_constants.dart';
 import 'package:inmobarco_app/data/local/app_database.dart';
+import 'package:inmobarco_app/data/services/inspection_sender.dart';
 import 'package:inmobarco_app/ui/screens/inspection_area_screen.dart';
 import 'package:inmobarco_app/ui/screens/inspection_editor_screen.dart';
 import 'package:inmobarco_app/ui/screens/inspection_photo_screen.dart';
@@ -215,7 +218,8 @@ void main() {
       find.widgetWithText(FilledButton, 'Finalizar').last,
     );
 
-    expect(find.text('Reabrir para editar'), findsOneWidget);
+    expect(find.text('Reabrir'), findsOneWidget);
+    expect(find.text('Enviar'), findsOneWidget);
     expect(find.textContaining('Solo lectura.'), findsOneWidget);
     final report = (await h.snapshot(tester)).report;
     expect(report.status, InspectionStatus.completed);
@@ -279,6 +283,132 @@ void main() {
     expect(snapshot.items, hasLength(12));
 
     await h.unmount(tester);
+  });
+
+  group('sending', () {
+    /// Un inventario finalizado; retorna los ids de sus fotos.
+    Future<List<String>> finish(WidgetTester tester) async {
+      await h.createReport(tester);
+      final photos = await h.real(
+        tester,
+        () => fillChecklist(h.dao, h.reportId),
+      );
+      await h.real(tester, () => h.provider.complete(h.reportId));
+      return photos;
+    }
+
+    /// Toca y deja pasar las animaciones sin esperar a que terminen: la
+    /// rueda de "Enviando…" no se detiene.
+    Future<void> tapAndPump(WidgetTester tester, Finder finder) async {
+      await tester.tap(finder);
+      await h.settle(tester);
+      await tester.pump(const Duration(seconds: 1));
+      await h.settle(tester);
+    }
+
+    Future<void> confirmSend(WidgetTester tester) async {
+      await tester.tap(find.text('Enviar'));
+      await tester.pumpAndSettle();
+      await tapAndPump(
+        tester,
+        // El del diálogo: FilledButton.icon es otro tipo.
+        find.widgetWithText(FilledButton, 'Enviar'),
+      );
+    }
+
+    testWidgets('Enviar confirms, shows the progress and ends delivered', (
+      tester,
+    ) async {
+      final photos = await finish(tester);
+      h.sender.gate = Completer();
+      await pumpEditor(tester);
+      expect(find.textContaining('Finalizado el'), findsOneWidget);
+
+      await tester.tap(find.text('Enviar'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Se enviarán ${photos.length} fotos'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('las fotos se borrarán'), findsOneWidget);
+      await tapAndPump(
+        tester,
+        // El del diálogo: FilledButton.icon es otro tipo.
+        find.widgetWithText(FilledButton, 'Enviar'),
+      );
+
+      expect(h.sender.sent, [h.reportId]);
+      expect(find.text('Enviando · 1 de 3 fotos'), findsOneWidget);
+      expect(find.text('Enviando…'), findsOneWidget);
+      expect(find.text('Reabrir'), findsNothing);
+      final delete = tester.widget<IconButton>(
+        find.widgetWithIcon(IconButton, Icons.delete_outline),
+      );
+      expect(delete.onPressed, isNull);
+
+      h.sender.gate!.complete();
+      await h.settle(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Entregado el'), findsOneWidget);
+      expect(find.text('Ya no se puede reabrir ni enviar.'), findsOneWidget);
+      expect(find.text('Enviar'), findsNothing);
+      final report = (await h.snapshot(tester)).report;
+      expect(report.syncStatus, InspectionSyncStatus.submitted);
+
+      await h.unmount(tester);
+    });
+
+    testWidgets('a failed attempt shows the error and Reintentar ahora', (
+      tester,
+    ) async {
+      await finish(tester);
+      h.sender.results[h.reportId] = InspectionSendResult.retryLater;
+      await pumpEditor(tester);
+
+      await confirmSend(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('Se reintentará'), findsOneWidget);
+      expect(
+        find.textContaining('Sin conexión con el servidor.'),
+        findsOneWidget,
+      );
+      expect(find.text('Reabrir'), findsOneWidget);
+
+      // Reintenta sin volver a preguntar.
+      h.sender.results.remove(h.reportId);
+      await tapAndPump(tester, find.text('Reintentar ahora'));
+      await tester.pumpAndSettle();
+
+      expect(h.sender.sent, [h.reportId, h.reportId]);
+      expect(find.textContaining('Entregado el'), findsOneWidget);
+
+      await h.unmount(tester);
+    });
+
+    testWidgets('a delivered photo says it is on the server', (tester) async {
+      final photos = await finish(tester);
+      await h.real(tester, () async {
+        await h.dao.queueForSend(h.reportId);
+        await h.dao.markMediaConfirmed(h.reportId, photos);
+        await h.dao.markSubmitted(h.reportId, DateTime.utc(2026, 12, 10));
+      });
+      await h.pumpScreen(
+        tester,
+        InspectionPhotoScreen(reportId: h.reportId, mediaId: photos.first),
+      );
+      // El archivo no existe: deja que falle la lectura.
+      await h.real(
+        tester,
+        () => Future.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+
+      expect(find.textContaining('Foto entregada'), findsOneWidget);
+      expect(find.byIcon(Icons.cloud_done_outlined), findsOneWidget);
+
+      await h.unmount(tester);
+    });
   });
 
   group('photo detail', () {

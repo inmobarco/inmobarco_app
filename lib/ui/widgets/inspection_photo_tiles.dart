@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/inspection_checklist.dart';
+import '../../core/constants/inspection_constants.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/local/daos/inspection_dao.dart';
 import '../providers/inspection_provider.dart';
@@ -37,7 +38,12 @@ class InspectionPhotoTile extends StatelessWidget {
                   cacheWidth: 300,
                   fit: BoxFit.cover,
                   gaplessPlayback: true,
-                  errorBuilder: (_, _, _) => const InspectionDamagedTile(),
+                  // Ya entregada: el archivo se borró del teléfono.
+                  errorBuilder: (_, _, _) =>
+                      photo.media.uploadStatus ==
+                          InspectionUploadStatus.confirmed
+                      ? const InspectionDeliveredTile()
+                      : const InspectionDamagedTile(),
                 ),
               Positioned(
                 left: 4,
@@ -121,6 +127,27 @@ class InspectionDamagedTile extends StatelessWidget {
       child: content,
     );
   }
+}
+
+/// Foto entregada: está en el servidor y ya no en el teléfono.
+class InspectionDeliveredTile extends StatelessWidget {
+  const InspectionDeliveredTile({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    color: AppColors.success.withValues(alpha: 0.08),
+    child: const Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(Icons.cloud_done_outlined, color: AppColors.success),
+        SizedBox(height: 4),
+        Text(
+          'En el servidor',
+          style: TextStyle(fontSize: 11, color: AppColors.success),
+        ),
+      ],
+    ),
+  );
 }
 
 /// Casilla de una foto que se está guardando.
