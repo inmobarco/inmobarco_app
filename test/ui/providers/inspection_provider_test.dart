@@ -7,6 +7,7 @@ import 'package:inmobarco_app/core/constants/inspection_constants.dart';
 import 'package:inmobarco_app/data/local/app_database.dart';
 import 'package:inmobarco_app/data/local/daos/inspection_dao.dart';
 import 'package:inmobarco_app/data/services/inspection_media_service.dart';
+import 'package:inmobarco_app/domain/models/inspection_photo_link.dart';
 import 'package:inmobarco_app/domain/models/inspection_property.dart';
 import 'package:inmobarco_app/ui/providers/inspection_provider.dart';
 
@@ -215,6 +216,161 @@ void main() {
       expect(await dao.getReport(reportId), isNull);
       expect(provider.pendingCount(reportId), 0);
       expect(media.deletedReports, [reportId]);
+    });
+  });
+
+  group('linked shots', () {
+    var tempSeq = 0;
+
+    Future<CaptureOutcome> shootLinked(
+      String areaId,
+      InspectionPhotoLink link,
+    ) => provider.addShot(
+      reportId: reportId,
+      areaId: areaId,
+      tempPath: '/cache/LINK_${++tempSeq}.jpg',
+      capturedAt: DateTime.now(),
+      link: link,
+    );
+
+    Future<InspectionItem> item(String areaType, String slug) async {
+      final a = await area(areaType);
+      return (await dao.getItems(
+        reportId,
+      )).singleWhere((i) => i.areaId == a.id && i.itemSlug == slug);
+    }
+
+    test('item, meter and shot photos are saved with their link', () async {
+      final cocina = await area('cocina');
+      final general = await area('general');
+      final meson = await item('cocina', 'meson');
+      final water = (await dao.getMeters(reportId))[1];
+
+      expect(
+        await shootLinked(cocina.id, InspectionPhotoLink.item(meson.id)),
+        CaptureOutcome.queued,
+      );
+      expect(
+        await shootLinked(general.id, InspectionPhotoLink.meter(water.id)),
+        CaptureOutcome.queued,
+      );
+      expect(
+        await shootLinked(
+          cocina.id,
+          const InspectionPhotoLink.shot(InspectionShotSlot.panoDoor),
+        ),
+        CaptureOutcome.queued,
+      );
+      await provider.waitUntilSaved(reportId);
+
+      final snapshot = (await dao.getSnapshot(reportId))!;
+      expect(snapshot.photosOfItem(meson.id).single.label, 'cocina_1');
+      expect(snapshot.photosOfMeter(water.id).single.label, 'foto_1');
+      expect(
+        snapshot.shotPhoto(cocina.id, InspectionShotSlot.panoDoor)!.label,
+        'cocina_2',
+      );
+      expect(snapshot.freePhotosOf(cocina.id), isEmpty);
+    });
+
+    test('pending counts per item, meter and shot', () async {
+      final cocina = await area('cocina');
+      final general = await area('general');
+      final meson = await item('cocina', 'meson');
+      final gas = (await dao.getMeters(reportId))[2];
+      final gate = holdQueue();
+      await shoot(areaId: cocina.id); // Libre: se está guardando.
+      await shootLinked(cocina.id, InspectionPhotoLink.item(meson.id));
+      await shootLinked(cocina.id, InspectionPhotoLink.item(meson.id));
+      await shootLinked(general.id, InspectionPhotoLink.meter(gas.id));
+      await shootLinked(
+        cocina.id,
+        const InspectionPhotoLink.shot(InspectionShotSlot.panoOpposite),
+      );
+
+      expect(provider.pendingCountForArea(cocina.id), 4);
+      expect(provider.pendingFreeCountForArea(cocina.id), 1);
+      expect(provider.pendingCountForItem(meson.id), 2);
+      expect(provider.pendingCountForMeter(gas.id), 1);
+      expect(
+        provider.isShotPending(cocina.id, InspectionShotSlot.panoOpposite),
+        isTrue,
+      );
+      expect(
+        provider.isShotPending(cocina.id, InspectionShotSlot.panoDoor),
+        isFalse,
+      );
+      gate.complete();
+      await provider.waitUntilSaved(reportId);
+      expect(provider.pendingCountForItem(meson.id), 0);
+    });
+
+    test('a taken or queued shot refuses another photo', () async {
+      final sala = await area('sala');
+      const door = InspectionPhotoLink.shot(InspectionShotSlot.panoDoor);
+      final gate = holdQueue();
+      expect(await shootLinked(sala.id, door), CaptureOutcome.queued);
+      expect(await shootLinked(sala.id, door), CaptureOutcome.shotTaken);
+      gate.complete();
+      await provider.waitUntilSaved(reportId);
+      expect(await shootLinked(sala.id, door), CaptureOutcome.shotTaken);
+      expect(media.discardedTemps, hasLength(2));
+      expect(await dao.countPhotos(reportId), 1);
+    });
+
+    test('a shot filled meanwhile is kept as a free photo', () async {
+      final sala = await area('sala');
+      // Dos fotos de la misma toma que quedaron en disco (cierre forzado).
+      for (final id in ['old1', 'old2']) {
+        media.addPending(
+          PendingShot(
+            mediaId: id,
+            reportId: reportId,
+            areaId: sala.id,
+            capturedAt: DateTime.utc(2026, 12, 9),
+            tzOffsetMinutes: -300,
+            path: '/docs/inspections/$reportId/incoming/$id.jpg',
+            link: const InspectionPhotoLink.shot(InspectionShotSlot.panoDoor),
+          ),
+        );
+      }
+      final errors = <String>[];
+      final sub = provider.captureErrors.listen(errors.add);
+      await provider.resumePending(reportId);
+      await provider.waitUntilSaved(reportId);
+      await Future<void>.delayed(Duration.zero);
+
+      final snapshot = (await dao.getSnapshot(reportId))!;
+      expect(
+        snapshot.shotPhoto(sala.id, InspectionShotSlot.panoDoor)!.media.id,
+        'old1',
+      );
+      expect(
+        [for (final p in snapshot.freePhotosOf(sala.id)) p.media.id],
+        ['old2'],
+      );
+      expect(errors, isEmpty);
+      await sub.cancel();
+    });
+
+    test('a photo of an item whose section was deleted is dropped', () async {
+      final room = await provider.addArea(
+        reportId,
+        InspectionAreaCatalog.find('habitacion')!,
+      );
+      final closet = (await dao.getItems(
+        reportId,
+      )).singleWhere((i) => i.areaId == room && i.itemSlug == 'closet');
+      final gate = holdQueue();
+      await shoot(); // Cocina: se está guardando.
+      await shootLinked(room, InspectionPhotoLink.item(closet.id));
+      await provider.deleteArea(room);
+      gate.complete();
+      await provider.waitUntilSaved(reportId);
+      // media1 se guardó (y se limpió su pendiente); media2 se descartó.
+      expect(await dao.countPhotos(reportId), 1);
+      expect(media.discardedPending, ['media2', 'media1']);
+      expect(media.processed, ['media1']);
     });
   });
 

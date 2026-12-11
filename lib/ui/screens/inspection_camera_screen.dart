@@ -7,9 +7,14 @@ import 'package:provider/provider.dart';
 import '../../core/constants/inspection_constants.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/local/daos/inspection_dao.dart';
+import '../../domain/models/inspection_photo_link.dart';
 import '../providers/inspection_provider.dart';
 
-/// Cámara dentro de la app para tomar varias fotos seguidas de una sección.
+/// Cámara dentro de la app.
+///
+/// Sin [link] toma varias fotos libres seguidas de una sección. Con [link]
+/// toma una sola foto ligada a un elemento, un contador o una toma guiada, y
+/// se cierra devolviendo `true` si la foto quedó en cola.
 ///
 /// Cada disparo se entrega a [InspectionProvider.addShot], que la guarda como
 /// pendiente y la comprime en segundo plano: el asesor no espera entre fotos.
@@ -20,11 +25,24 @@ class InspectionCameraScreen extends StatefulWidget {
     required this.reportId,
     required this.areaId,
     required this.areaName,
+    this.link,
+    this.target,
+    this.instruction,
   });
 
   final String reportId;
+
+  /// Sección de la foto: la del elemento, General para un contador.
   final String areaId;
   final String areaName;
+  final InspectionPhotoLink? link;
+
+  /// Qué se fotografía con [link]: "Mesón y cubierta", "Contador de agua",
+  /// "Panorámica desde la puerta".
+  final String? target;
+
+  /// Indicación sobre la vista previa, para las tomas guiadas.
+  final String? instruction;
 
   @override
   State<InspectionCameraScreen> createState() => _InspectionCameraScreenState();
@@ -45,8 +63,21 @@ class _InspectionCameraScreenState extends State<InspectionCameraScreen>
 
   StreamSubscription<List<InspectionPhoto>>? _photosSub;
   StreamSubscription<String>? _errorsSub;
-  List<InspectionPhoto> _areaPhotos = const [];
+
+  /// Fotos guardadas de lo que se fotografía: la sección o el vínculo.
+  List<InspectionPhoto> _targetPhotos = const [];
   int _reportPhotoCount = 0;
+
+  bool get _single => widget.link != null;
+
+  bool _isTarget(InspectionPhoto photo) {
+    final link = widget.link;
+    if (photo.area.id != widget.areaId) return false;
+    if (link == null) return true;
+    return photo.media.itemId == link.itemId &&
+        photo.media.meterId == link.meterId &&
+        photo.media.shotSlot == link.shotSlot?.value;
+  }
 
   @override
   void initState() {
@@ -57,9 +88,9 @@ class _InspectionCameraScreenState extends State<InspectionCameraScreen>
       if (!mounted) return;
       setState(() {
         _reportPhotoCount = photos.length;
-        _areaPhotos = [
+        _targetPhotos = [
           for (final p in photos)
-            if (p.area.id == widget.areaId) p,
+            if (_isTarget(p)) p,
         ];
       });
     });
@@ -185,10 +216,15 @@ class _InspectionCameraScreenState extends State<InspectionCameraScreen>
         areaId: widget.areaId,
         tempPath: file.path,
         capturedAt: capturedAt,
+        link: widget.link,
       );
       switch (outcome) {
         case CaptureOutcome.queued:
-          break;
+          if (_single && mounted) Navigator.pop(context, true);
+        case CaptureOutcome.shotTaken:
+          _showMessage(
+            InspectionProvider.messageFor(InspectionError.shotTaken),
+          );
         case CaptureOutcome.limitReached:
           _showMessage(
             InspectionProvider.messageFor(InspectionError.photoLimit),
@@ -236,25 +272,36 @@ class _InspectionCameraScreenState extends State<InspectionCameraScreen>
       );
   }
 
+  /// Fotos en cola de lo que se fotografía.
+  int _pendingTarget(InspectionProvider p) {
+    final link = widget.link;
+    if (link == null) return p.pendingCountForArea(widget.areaId);
+    if (link.itemId != null) return p.pendingCountForItem(link.itemId!);
+    if (link.meterId != null) return p.pendingCountForMeter(link.meterId!);
+    return p.isShotPending(widget.areaId, link.shotSlot!) ? 1 : 0;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final pendingArea = context.select<InspectionProvider, int>(
-      (p) => p.pendingCountForArea(widget.areaId),
+    final pendingTarget = context.select<InspectionProvider, int>(
+      _pendingTarget,
     );
     final pendingReport = context.select<InspectionProvider, int>(
       (p) => p.pendingCount(widget.reportId),
     );
-    final areaCount = _areaPhotos.length + pendingArea;
+    final targetCount = _targetPhotos.length + pendingTarget;
     final total = _reportPhotoCount + pendingReport;
     const max = InspectionConstants.maxPhotosPerReport;
     final full = total >= max;
+    // Una toma guiada lleva una sola foto.
+    final shotDone = widget.link?.shotSlot != null && targetCount > 0;
 
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
         child: Column(
           children: [
-            _buildTopBar(areaCount, total),
+            _buildTopBar(targetCount, total),
             if (_noSpace)
               const _Banner(
                 icon: Icons.sd_card_alert_outlined,
@@ -264,16 +311,25 @@ class _InspectionCameraScreenState extends State<InspectionCameraScreen>
               const _Banner(
                 icon: Icons.block,
                 text: 'Llegaste al límite de $max fotos del inventario.',
+              )
+            else if (shotDone)
+              const _Banner(
+                icon: Icons.check_circle_outline,
+                text: 'Esta toma ya tiene foto.',
               ),
             Expanded(child: _buildPreview()),
-            _buildBottomBar(pendingArea, blocked: _noSpace || full),
+            _buildBottomBar(
+              pendingTarget,
+              blocked: _noSpace || full || shotDone,
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildTopBar(int areaCount, int total) {
+  Widget _buildTopBar(int targetCount, int total) {
+    final target = widget.target;
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
       child: Row(
@@ -288,7 +344,7 @@ class _InspectionCameraScreenState extends State<InspectionCameraScreen>
             child: Column(
               children: [
                 Text(
-                  widget.areaName,
+                  target ?? widget.areaName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -298,8 +354,15 @@ class _InspectionCameraScreenState extends State<InspectionCameraScreen>
                   ),
                 ),
                 Text(
-                  '${areaCount == 1 ? '1 foto' : '$areaCount fotos'} · '
-                  '$total / ${InspectionConstants.maxPhotosPerReport} en total',
+                  target != null
+                      ? '${widget.areaName} · '
+                            '$total / ${InspectionConstants.maxPhotosPerReport} '
+                            'en total'
+                      : '${targetCount == 1 ? '1 foto' : '$targetCount fotos'}'
+                            ' · $total / '
+                            '${InspectionConstants.maxPhotosPerReport} en total',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Colors.white70, fontSize: 12),
                 ),
               ],
@@ -363,10 +426,34 @@ class _InspectionCameraScreenState extends State<InspectionCameraScreen>
         child: CircularProgressIndicator(color: AppColors.pureWhite),
       );
     }
+    final instruction = widget.instruction;
     return Stack(
       fit: StackFit.expand,
       children: [
         Center(child: CameraPreview(controller)),
+        if (instruction != null)
+          Positioned(
+            left: 16,
+            right: 16,
+            top: 12,
+            child: IgnorePointer(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.black54,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  instruction,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppColors.pureWhite),
+                ),
+              ),
+            ),
+          ),
         IgnorePointer(
           child: AnimatedOpacity(
             opacity: _showFlash ? 0.7 : 0,
@@ -378,15 +465,15 @@ class _InspectionCameraScreenState extends State<InspectionCameraScreen>
     );
   }
 
-  Widget _buildBottomBar(int pendingArea, {required bool blocked}) {
+  Widget _buildBottomBar(int pendingTarget, {required bool blocked}) {
     final ready = _controller?.value.isInitialized ?? false;
-    final last = _areaPhotos.isEmpty ? null : _areaPhotos.last;
+    final last = _targetPhotos.isEmpty ? null : _targetPhotos.last;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
       child: Row(
         children: [
-          // Última foto guardada de la sección, con las que faltan por
-          // guardar encima.
+          // Última foto guardada de la sección (o del vínculo), con las que
+          // faltan por guardar encima.
           SizedBox(
             width: 64,
             height: 64,
@@ -405,12 +492,12 @@ class _InspectionCameraScreenState extends State<InspectionCameraScreen>
                       gaplessPlayback: true,
                       errorBuilder: (_, _, _) => const SizedBox.shrink(),
                     ),
-                  if (pendingArea > 0)
+                  if (pendingTarget > 0)
                     ColoredBox(
                       color: Colors.black54,
                       child: Center(
                         child: Text(
-                          'Guardando\n$pendingArea',
+                          'Guardando\n$pendingTarget',
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: AppColors.pureWhite,
@@ -436,8 +523,8 @@ class _InspectionCameraScreenState extends State<InspectionCameraScreen>
             width: 64,
             child: TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text(
-                'Listo',
+              child: Text(
+                _single ? 'Cancelar' : 'Listo',
                 style: TextStyle(
                   color: AppColors.pureWhite,
                   fontWeight: FontWeight.w600,

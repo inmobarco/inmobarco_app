@@ -3,7 +3,9 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:inmobarco_app/core/constants/inspection_checklist.dart';
 import 'package:inmobarco_app/data/services/inspection_media_service.dart';
+import 'package:inmobarco_app/domain/models/inspection_photo_link.dart';
 
 /// JPEG mínimo: SOI, APP0 de relleno, SOF0 con [width] × [height], SOS y EOI.
 Uint8List _jpegHeader(int width, int height, {int sofMarker = 0xC0}) =>
@@ -124,6 +126,32 @@ void main() {
       expect(shot.capturedAt, capturedAt.toUtc());
       expect(shot.capturedAt.isUtc, isTrue);
       expect(shot.tzOffsetMinutes, capturedAt.timeZoneOffset.inMinutes);
+      expect(shot.link, isNull);
+    });
+
+    test('a linked shot keeps its link on disk', () async {
+      await service.stash(
+        await cameraTemp('e.jpg'),
+        reportId: 'r1',
+        areaId: 'a1',
+        capturedAt: DateTime.utc(2026, 12, 9, 15),
+        link: const InspectionPhotoLink.shot(InspectionShotSlot.panoOpposite),
+      );
+      await service.stash(
+        await cameraTemp('f.jpg'),
+        reportId: 'r1',
+        areaId: 'a1',
+        capturedAt: DateTime.utc(2026, 12, 9, 15, 1),
+        link: const InspectionPhotoLink.item('item-uuid-1'),
+      );
+      final pending = await service.listPending('r1');
+      expect(
+        [for (final s in pending) s.link],
+        [
+          const InspectionPhotoLink.shot(InspectionShotSlot.panoOpposite),
+          const InspectionPhotoLink.item('item-uuid-1'),
+        ],
+      );
     });
 
     test('listPending reads the shots back in capture order', () async {
@@ -201,10 +229,34 @@ void main() {
       expect(shot.path, '/x/incoming/$name');
     });
 
+    test('the link round-trips in the file name', () {
+      for (final link in const [
+        InspectionPhotoLink.item('3c1d-uuid'),
+        InspectionPhotoLink.meter('9a2b-uuid'),
+        InspectionPhotoLink.shot(InspectionShotSlot.panoDoor),
+      ]) {
+        final name = PendingShot.fileNameFor(
+          mediaId: 'm',
+          areaId: 'a',
+          capturedAt: DateTime.utc(2026),
+          tzOffsetMinutes: 0,
+          link: link,
+        );
+        final shot = PendingShot.parse('/x/$name', 'r1')!;
+        expect(shot.link, link);
+        expect(shot.areaId, 'a');
+      }
+      // Sin vínculo: foto libre, como las de antes.
+      expect(PendingShot.parse('/x/m__a__1__0.jpg', 'r1')!.link, isNull);
+    });
+
     test('rejects names that are not pending shots', () {
       expect(PendingShot.parse('/x/m1.jpg', 'r1'), isNull);
       expect(PendingShot.parse('/x/a__b__notanumber__0.jpg', 'r1'), isNull);
       expect(PendingShot.parse('/x/__b__1__0.jpg', 'r1'), isNull);
+      expect(PendingShot.parse('/x/a__b__1__0__shot-nope.jpg', 'r1'), isNull);
+      expect(PendingShot.parse('/x/a__b__1__0__item-.jpg', 'r1'), isNull);
+      expect(PendingShot.parse('/x/a__b__1__0__x-1__y.jpg', 'r1'), isNull);
     });
   });
 }

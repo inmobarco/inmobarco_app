@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:inmobarco_app/data/services/device_storage.dart';
 import 'package:inmobarco_app/data/services/inspection_media_service.dart';
+import 'package:inmobarco_app/domain/models/inspection_photo_link.dart';
 
 /// Servicio de fotos sin disco ni plugin: guarda en memoria las fotos
 /// pendientes y registra lo que se borra.
@@ -41,12 +42,14 @@ class FakeInspectionMedia implements InspectionMediaService {
     required String reportId,
     required String areaId,
     required DateTime capturedAt,
+    InspectionPhotoLink? link,
   }) async {
     final mediaId = 'media${++_seq}';
     final shot = PendingShot(
       mediaId: mediaId,
       reportId: reportId,
       areaId: areaId,
+      link: link,
       capturedAt: capturedAt.toUtc(),
       tzOffsetMinutes: capturedAt.timeZoneOffset.inMinutes,
       path: '/docs/inspections/$reportId/incoming/$mediaId.jpg',

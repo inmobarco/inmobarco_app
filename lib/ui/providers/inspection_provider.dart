@@ -10,10 +10,19 @@ import '../../data/local/app_database.dart';
 import '../../data/local/daos/inspection_dao.dart';
 import '../../data/services/device_storage.dart';
 import '../../data/services/inspection_media_service.dart';
+import '../../domain/models/inspection_photo_link.dart';
 import '../../domain/models/inspection_property.dart';
 
 /// Resultado de entregar una foto recién tomada.
-enum CaptureOutcome { queued, limitReached, notDraft, failed }
+enum CaptureOutcome {
+  queued,
+  limitReached,
+  notDraft,
+
+  /// La toma guiada ya tiene foto, guardada o en cola.
+  shotTaken,
+  failed,
+}
 
 /// Estado y acciones del inventario de inmuebles.
 ///
@@ -283,9 +292,26 @@ class InspectionProvider extends ChangeNotifier {
   int pendingCount(String reportId) =>
       _queue.where((shot) => shot.reportId == reportId).length;
 
-  /// Fotos de la cola que faltan por guardar en la sección.
+  /// Fotos de la cola que faltan por guardar en la sección, ligadas o no.
   int pendingCountForArea(String areaId) =>
       _queue.where((shot) => shot.areaId == areaId).length;
+
+  /// Fotos libres de la sección (sin vínculo) que faltan por guardar.
+  int pendingFreeCountForArea(String areaId) =>
+      _queue.where((shot) => shot.areaId == areaId && shot.link == null).length;
+
+  /// Fotos del elemento que faltan por guardar.
+  int pendingCountForItem(String itemId) =>
+      _queue.where((shot) => shot.link?.itemId == itemId).length;
+
+  /// Fotos del contador que faltan por guardar.
+  int pendingCountForMeter(String meterId) =>
+      _queue.where((shot) => shot.link?.meterId == meterId).length;
+
+  /// La toma guiada tiene una foto en cola.
+  bool isShotPending(String areaId, InspectionShotSlot slot) => _queue.any(
+    (shot) => shot.areaId == areaId && shot.link?.shotSlot == slot,
+  );
 
   /// True mientras el inventario tiene fotos en cola.
   bool isSaving(String reportId) => pendingCount(reportId) > 0;
@@ -307,11 +333,15 @@ class InspectionProvider extends ChangeNotifier {
   /// Recibe la foto que la cámara dejó en [tempPath]: la guarda como
   /// pendiente y la pone en cola. El permiso de cámara y el espacio libre los
   /// revisa la pantalla antes de disparar.
+  ///
+  /// Con [link] la foto queda ligada a un elemento (con [areaId] = su
+  /// sección), a un contador ([areaId] = General) o a una toma guiada.
   Future<CaptureOutcome> addShot({
     required String reportId,
     required String areaId,
     required String tempPath,
     required DateTime capturedAt,
+    InspectionPhotoLink? link,
   }) async {
     try {
       final report = await _dao.getReport(reportId);
@@ -327,11 +357,18 @@ class InspectionProvider extends ChangeNotifier {
         await _media.discardTemp(tempPath);
         return CaptureOutcome.limitReached;
       }
+      final slot = link?.shotSlot;
+      if (slot != null &&
+          (isShotPending(areaId, slot) || await _dao.hasShot(areaId, slot))) {
+        await _media.discardTemp(tempPath);
+        return CaptureOutcome.shotTaken;
+      }
       final shot = await _media.stash(
         tempPath,
         reportId: reportId,
         areaId: areaId,
         capturedAt: capturedAt,
+        link: link,
       );
       _enqueue(shot);
       return CaptureOutcome.queued;
@@ -419,21 +456,31 @@ class InspectionProvider extends ChangeNotifier {
         reportId: shot.reportId,
         mediaId: shot.mediaId,
       );
+      NewInspectionPhoto photo({required bool linked}) => NewInspectionPhoto(
+        id: shot.mediaId,
+        reportId: shot.reportId,
+        areaId: shot.areaId,
+        itemId: linked ? shot.link?.itemId : null,
+        meterId: linked ? shot.link?.meterId : null,
+        shotSlot: linked ? shot.link?.shotSlot : null,
+        localPath: processed.relativePath,
+        width: processed.width,
+        height: processed.height,
+        sizeBytes: processed.sizeBytes,
+        sha256: processed.sha256,
+        capturedAt: shot.capturedAt,
+        tzOffsetMinutes: shot.tzOffsetMinutes,
+      );
       try {
-        await _dao.insertPhoto(
-          NewInspectionPhoto(
-            id: shot.mediaId,
-            reportId: shot.reportId,
-            areaId: shot.areaId,
-            localPath: processed.relativePath,
-            width: processed.width,
-            height: processed.height,
-            sizeBytes: processed.sizeBytes,
-            sha256: processed.sha256,
-            capturedAt: shot.capturedAt,
-            tzOffsetMinutes: shot.tzOffsetMinutes,
-          ),
-        );
+        try {
+          await _dao.insertPhoto(photo(linked: true));
+        } on InspectionException catch (e) {
+          // La toma se llenó mientras esta esperaba (p. ej. dos fotos
+          // retomadas tras un cierre): no se pierde, queda como foto libre.
+          if (e.error != InspectionError.shotTaken) rethrow;
+          debugPrint('ℹ️ La toma ya tenía foto: se guarda como foto libre');
+          await _dao.insertPhoto(photo(linked: false));
+        }
       } catch (_) {
         // Sin fila no debe quedar archivo.
         await _media.deleteFile(processed.relativePath);

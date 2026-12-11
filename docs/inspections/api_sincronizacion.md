@@ -67,7 +67,7 @@ Envía el inventario completo, sin archivos. Crea el inventario la primera vez y
 
 | Campo | Tipo | Obligatorio | Reglas |
 |---|---|---|---|
-| `report_type` | texto | no (por defecto `move_in`) | Solo `move_in` |
+| `report_type` | texto | no (por defecto `move_in`) | `move_in`, `move_out` o `periodic` |
 | `property_id_wasi` | texto o null | no | 50 caracteres o menos |
 | `property_reference` | texto o null | no | 50 o menos |
 | `property_label` | texto | **sí** | 1 a 300, sin quedar vacío al quitar espacios |
@@ -359,10 +359,9 @@ Las columnas locales (`uploadStatus`, `attempts`, `lastError`, `syncedAt`) son p
 
 ## Notas para la app (2026-12-11)
 
-- **`report_type`:** la API acepta solo `move_in`, pero la etapa 2.5 deja elegir
-  también `move_out` (Recepción del inmueble). Hasta que la API lo acepte, un
-  inventario `move_out` fallaría con 422 al sincronizar. Pendiente con el
-  equipo de la API.
+- **`report_type`:** la API acepta `move_in`, `move_out` y `periodic`
+  (actualizado 2026-12-11). La app ofrece `move_in` (Entrega al arrendatario) y
+  `move_out` (Recepción del inmueble); `periodic` no está en la app todavía.
 - **Etiquetas de `general`:** la app usa `foto_N`, que cumple el formato
   `^[a-z][a-z0-9]*_[0-9]+$` (el ejemplo de arriba también lo usa).
 - **`contract_number`:** ya existe la columna en Drift (v2); se guarda en
@@ -370,5 +369,5 @@ Las columnas locales (`uploadStatus`, `attempts`, `lastError`, `syncedAt`) son p
 - **`checklist_version`:** la app siempre envía 1. No hay inventarios de las
   etapas 1 y 2 en producción.
 - **Las longitudes máximas** de los textos (`InspectionLimits` en
-  `inspection_constants.dart`) se aplican en la app para que el `PUT` no
+  `inspection_checklist.dart`) se aplican en la app para que el `PUT` no
   responda 422.

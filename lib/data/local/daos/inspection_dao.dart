@@ -200,6 +200,14 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
       )..where((m) => m.id.equals(mediaId))).getSingleOrNull() !=
       null;
 
+  /// La toma guiada [slot] de la sección ya tiene foto.
+  Future<bool> hasShot(String areaId, InspectionShotSlot slot) async =>
+      await (select(inspectionMediaItems)..where(
+            (m) => m.areaId.equals(areaId) & m.shotSlot.equals(slot.value),
+          ))
+          .getSingleOrNull() !=
+      null;
+
   Future<int> countPhotos(String reportId) async {
     final count = inspectionMediaItems.id.count();
     final query = selectOnly(inspectionMediaItems)
@@ -865,13 +873,7 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
             'not a shot of ${area.areaType}',
           );
         }
-        final taken =
-            await (select(inspectionMediaItems)..where(
-                  (m) =>
-                      m.areaId.equals(area.id) & m.shotSlot.equals(slot.value),
-                ))
-                .getSingleOrNull();
-        if (taken != null) {
+        if (await hasShot(area.id, slot)) {
           throw const InspectionException(InspectionError.shotTaken);
         }
       }

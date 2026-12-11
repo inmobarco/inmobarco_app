@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/constants/inspection_constants.dart';
+import '../../domain/models/inspection_photo_link.dart';
 
 /// Foto ya comprimida en su ruta definitiva, lista para insertar su fila.
 class ProcessedPhoto {
@@ -48,7 +49,9 @@ class JpegInfo {
 /// Foto recién tomada, guardada en `inspections/{report_id}/incoming/` hasta
 /// que se comprima. Sus datos van en el nombre del archivo, así que una foto
 /// pendiente se puede retomar después de un cierre forzado de la app:
-/// `{media_id}__{area_id}__{captured_at_us}__{tz_offset_min}.jpg`.
+/// `{media_id}__{area_id}__{captured_at_us}__{tz_offset_min}.jpg`, más
+/// `__{vínculo}` si la foto es de un elemento, un contador o una toma
+/// ([InspectionPhotoLink.encode]).
 class PendingShot {
   const PendingShot({
     required this.mediaId,
@@ -57,6 +60,7 @@ class PendingShot {
     required this.capturedAt,
     required this.tzOffsetMinutes,
     required this.path,
+    this.link,
   });
 
   static const _separator = '__';
@@ -72,17 +76,22 @@ class PendingShot {
   /// Ruta absoluta del archivo pendiente.
   final String path;
 
+  /// Null: foto libre de la sección.
+  final InspectionPhotoLink? link;
+
   static String fileNameFor({
     required String mediaId,
     required String areaId,
     required DateTime capturedAt,
     required int tzOffsetMinutes,
+    InspectionPhotoLink? link,
   }) {
     final stem = [
       mediaId,
       areaId,
       capturedAt.toUtc().microsecondsSinceEpoch,
       tzOffsetMinutes,
+      if (link != null) link.encode(),
     ].join(_separator);
     return '$stem.${InspectionMediaSpec.extension}';
   }
@@ -91,12 +100,20 @@ class PendingShot {
   static PendingShot? parse(String path, String reportId) {
     final name = p.basenameWithoutExtension(path);
     final parts = name.split(_separator);
-    if (parts.length != 4 || parts[0].isEmpty || parts[1].isEmpty) {
+    if (parts.length < 4 ||
+        parts.length > 5 ||
+        parts[0].isEmpty ||
+        parts[1].isEmpty) {
       return null;
     }
     final micros = int.tryParse(parts[2]);
     final offset = int.tryParse(parts[3]);
     if (micros == null || offset == null) return null;
+    InspectionPhotoLink? link;
+    if (parts.length == 5) {
+      link = InspectionPhotoLink.decode(parts[4]);
+      if (link == null) return null;
+    }
     return PendingShot(
       mediaId: parts[0],
       reportId: reportId,
@@ -104,6 +121,7 @@ class PendingShot {
       capturedAt: DateTime.fromMicrosecondsSinceEpoch(micros, isUtc: true),
       tzOffsetMinutes: offset,
       path: path,
+      link: link,
     );
   }
 }
@@ -177,6 +195,7 @@ class InspectionMediaService {
     required String reportId,
     required String areaId,
     required DateTime capturedAt,
+    InspectionPhotoLink? link,
   }) async {
     await init();
     final dir = _incomingDir(reportId);
@@ -190,6 +209,7 @@ class InspectionMediaService {
           areaId: areaId,
           capturedAt: capturedAt,
           tzOffsetMinutes: capturedAt.timeZoneOffset.inMinutes,
+          link: link,
         ),
       ),
     );

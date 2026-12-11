@@ -80,7 +80,7 @@ class InspectionConstants {
 /// Tipo de diligencia (`inspection_reports.report_type`). Lo elige el asesor
 /// al crear el inventario.
 ///
-/// La API de sincronización acepta por ahora solo `move_in`.
+/// La API también acepta `periodic`, que la app aún no ofrece.
 enum InspectionReportType {
   moveIn('move_in', 'Entrega al arrendatario'),
   moveOut('move_out', 'Recepción del inmueble');
