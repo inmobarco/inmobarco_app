@@ -211,6 +211,10 @@ class InspectionProvider extends ChangeNotifier {
   /// Cierre de sesión voluntario: borra los inventarios del asesor y sus
   /// fotos, y las carpetas que ya no tienen inventario. Detiene la cola
   /// mientras tanto para que no escriba en carpetas que se están borrando.
+  /// Inventarios del asesor que no se han entregado: los que se pierden al
+  /// cerrar sesión.
+  Future<int> countUnsent(int advisorId) => _dao.countUnsent(advisorId);
+
   Future<void> deleteAdvisorData(int advisorId) async {
     _paused = true;
     try {
@@ -576,7 +580,7 @@ class InspectionProvider extends ChangeNotifier {
       'El inventario está finalizado. Reábrelo para editarlo.',
     InspectionError.notCompleted => 'El inventario no está finalizado.',
     InspectionError.alreadySynced =>
-      'El inventario ya se sincronizó y no se puede reabrir.',
+      'El inventario ya se entregó y no se puede reabrir.',
     InspectionError.photoLimit =>
       'Llegaste al límite de ${InspectionConstants.maxPhotosPerReport} fotos.',
     InspectionError.areaLimit =>

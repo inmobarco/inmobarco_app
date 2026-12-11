@@ -17,6 +17,8 @@ enum InspectionError {
   notFound,
   notDraft,
   notCompleted,
+
+  /// Entregado o dado de baja en el servidor: ya no se puede reabrir.
   alreadySynced,
   photoLimit,
 
@@ -546,8 +548,10 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
     );
   });
 
-  /// Vuelve a borrador un inventario finalizado que no se ha sincronizado.
-  /// Las etiquetas vuelven a calcularse hasta el próximo "Finalizar".
+  /// Vuelve a borrador un inventario finalizado que no se ha entregado.
+  /// Las etiquetas vuelven a calcularse hasta el próximo "Finalizar". Si el
+  /// servidor ya tenía una versión, queda `local` para enviarla de nuevo
+  /// (el `PUT` la reemplaza).
   Future<void> reopenReport(String reportId) => transaction(() async {
     final report = await getReport(reportId);
     if (report == null) {
@@ -556,7 +560,8 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
     if (report.status != InspectionStatus.completed) {
       throw const InspectionException(InspectionError.notCompleted);
     }
-    if (report.syncedAt != null) {
+    if (report.syncedAt != null ||
+        InspectionSyncStatus.isFinal(report.syncStatus)) {
       throw const InspectionException(InspectionError.alreadySynced);
     }
     final now = _now();
@@ -574,11 +579,213 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
       InspectionReportsCompanion(
         status: const Value(InspectionStatus.draft),
         completedAt: const Value(null),
+        syncStatus: const Value(InspectionSyncStatus.local),
+        syncAttempts: const Value(0),
+        syncError: const Value(null),
         updatedAt: Value(now),
       ),
     );
     await ensureChecklist(reportId);
   });
+
+  // ---------------------------------------------------------------------------
+  // Envío a la API (etapa 4)
+  // ---------------------------------------------------------------------------
+
+  /// Inventarios finalizados del asesor que faltan por entregar, los más
+  /// antiguos primero.
+  Future<List<InspectionReport>> reportsToSync(int advisorId) =>
+      (select(inspectionReports)
+            ..where(
+              (r) =>
+                  r.advisorId.equals(advisorId) &
+                  r.status.equals(InspectionStatus.completed) &
+                  r.syncStatus.isIn(const [
+                    InspectionSyncStatus.local,
+                    InspectionSyncStatus.receiving,
+                  ]),
+            )
+            ..orderBy([(r) => OrderingTerm.asc(r.completedAt)]))
+          .get();
+
+  /// Inventarios del asesor que el servidor no tiene entregados: borradores,
+  /// finalizados sin enviar y a medio enviar. Son los que se pierden al
+  /// cerrar sesión.
+  Future<int> countUnsent(int advisorId) async {
+    final count = inspectionReports.id.count();
+    final row =
+        await (selectOnly(inspectionReports)
+              ..addColumns([count])
+              ..where(
+                inspectionReports.advisorId.equals(advisorId) &
+                    inspectionReports.syncStatus.isNotIn(const [
+                      InspectionSyncStatus.submitted,
+                      InspectionSyncStatus.withdrawn,
+                    ]),
+              ))
+            .getSingle();
+    return row.read(count) ?? 0;
+  }
+
+  /// El servidor aceptó el `PUT`: guarda la revisión y deja el estado de
+  /// cada foto como lo dice el servidor (las de [pendingMediaIds] faltan por
+  /// subir; las demás ya las tiene). Lanza [InspectionError.notCompleted] si
+  /// el inventario se reabrió mientras tanto.
+  Future<void> markReceived(
+    String reportId, {
+    required int revision,
+    required Iterable<String> pendingMediaIds,
+  }) => transaction(() async {
+    await _requireSyncable(reportId);
+    final now = _now();
+    final pending = pendingMediaIds.toSet();
+    await (update(
+      inspectionMediaItems,
+    )..where((m) => m.reportId.equals(reportId) & m.id.isIn(pending))).write(
+      InspectionMediaItemsCompanion(
+        uploadStatus: const Value(InspectionUploadStatus.local),
+        uploadedAt: const Value(null),
+        updatedAt: Value(now),
+      ),
+    );
+    await _confirmMedia(
+      reportId,
+      (m) =>
+          m.reportId.equals(reportId) &
+          m.id.isNotIn(pending) &
+          m.uploadStatus.equals(InspectionUploadStatus.local),
+      now,
+    );
+    await _writeSync(
+      reportId,
+      InspectionReportsCompanion(
+        syncStatus: const Value(InspectionSyncStatus.receiving),
+        remoteRevision: Value(revision),
+      ),
+    );
+  });
+
+  /// Fotos que el servidor confirmó en R2 (`confirmed` de `confirm`, o
+  /// `already_confirmed` de `upload-urls`). Ignora ids de otro inventario.
+  Future<void> markMediaConfirmed(String reportId, Iterable<String> mediaIds) =>
+      transaction(() async {
+        await _requireSyncable(reportId);
+        final ids = mediaIds.toSet();
+        await _confirmMedia(
+          reportId,
+          (m) =>
+              m.reportId.equals(reportId) &
+              m.id.isIn(ids) &
+              m.uploadStatus.equals(InspectionUploadStatus.local),
+          _now(),
+        );
+        await _writeSync(reportId, const InspectionReportsCompanion());
+      });
+
+  /// Fotos que el servidor dice que faltan (`missing`, `size_mismatch` o un
+  /// 409 de `submit`): vuelven a subirse.
+  Future<void> markMediaPending(String reportId, Iterable<String> mediaIds) =>
+      transaction(() async {
+        await _requireSyncable(reportId);
+        final ids = mediaIds.toSet();
+        await (update(
+          inspectionMediaItems,
+        )..where((m) => m.reportId.equals(reportId) & m.id.isIn(ids))).write(
+          InspectionMediaItemsCompanion(
+            uploadStatus: const Value(InspectionUploadStatus.local),
+            uploadedAt: const Value(null),
+            updatedAt: Value(_now()),
+          ),
+        );
+      });
+
+  /// Entregado: [submittedAt] es el `submitted_at` del servidor.
+  Future<void> markSubmitted(String reportId, DateTime submittedAt) =>
+      transaction(() async {
+        await _requireSyncable(reportId);
+        final now = _now();
+        await _confirmMedia(
+          reportId,
+          (m) =>
+              m.reportId.equals(reportId) &
+              m.uploadStatus.equals(InspectionUploadStatus.local),
+          now,
+        );
+        await _writeSync(
+          reportId,
+          InspectionReportsCompanion(
+            syncStatus: const Value(InspectionSyncStatus.submitted),
+            syncedAt: Value(submittedAt.toUtc()),
+          ),
+        );
+      });
+
+  /// La oficina lo dio de baja (409): no se vuelve a enviar.
+  Future<void> markWithdrawn(String reportId) => transaction(() async {
+    await _requireSyncable(reportId);
+    await _writeSync(
+      reportId,
+      const InspectionReportsCompanion(
+        syncStatus: Value(InspectionSyncStatus.withdrawn),
+      ),
+    );
+  });
+
+  /// Un intento de envío que falló: suma el intento y guarda [error] para
+  /// mostrarlo. No cambia el estado.
+  Future<void> recordSyncFailure(String reportId, String error) async {
+    final report = await getReport(reportId);
+    if (report == null) return;
+    await (update(
+      inspectionReports,
+    )..where((r) => r.id.equals(reportId))).write(
+      InspectionReportsCompanion(
+        syncAttempts: Value(report.syncAttempts + 1),
+        lastSyncAttemptAt: Value(_now()),
+        syncError: Value(error),
+      ),
+    );
+  }
+
+  /// Finalizado y sin entregar; si no, [InspectionException].
+  Future<InspectionReport> _requireSyncable(String reportId) async {
+    final report = await getReport(reportId);
+    if (report == null) {
+      throw const InspectionException(InspectionError.notFound);
+    }
+    if (report.status != InspectionStatus.completed) {
+      throw const InspectionException(InspectionError.notCompleted);
+    }
+    if (InspectionSyncStatus.isFinal(report.syncStatus)) {
+      throw const InspectionException(InspectionError.alreadySynced);
+    }
+    return report;
+  }
+
+  Future<void> _confirmMedia(
+    String reportId,
+    Expression<bool> Function($InspectionMediaItemsTable m) filter,
+    DateTime now,
+  ) => (update(inspectionMediaItems)..where(filter)).write(
+    InspectionMediaItemsCompanion(
+      uploadStatus: const Value(InspectionUploadStatus.confirmed),
+      uploadedAt: Value(now),
+      updatedAt: Value(now),
+    ),
+  );
+
+  /// Un paso del envío que salió bien: borra el error y los intentos.
+  /// `updated_at` no cambia: el contenido del inventario es el mismo.
+  Future<void> _writeSync(
+    String reportId,
+    InspectionReportsCompanion changes,
+  ) => (update(inspectionReports)..where((r) => r.id.equals(reportId))).write(
+    changes.copyWith(
+      syncAttempts: const Value(0),
+      lastSyncAttemptAt: Value(_now()),
+      syncError: const Value(null),
+    ),
+  );
 
   /// Borra el inventario; secciones y fotos caen en cascada. Los archivos
   /// los borra quien llama.

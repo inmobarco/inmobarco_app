@@ -263,6 +263,64 @@ class $InspectionReportsTable extends InspectionReports
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _syncStatusMeta = const VerificationMeta(
+    'syncStatus',
+  );
+  @override
+  late final GeneratedColumn<String> syncStatus = GeneratedColumn<String>(
+    'sync_status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('local'),
+  );
+  static const VerificationMeta _remoteRevisionMeta = const VerificationMeta(
+    'remoteRevision',
+  );
+  @override
+  late final GeneratedColumn<int> remoteRevision = GeneratedColumn<int>(
+    'remote_revision',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _syncAttemptsMeta = const VerificationMeta(
+    'syncAttempts',
+  );
+  @override
+  late final GeneratedColumn<int> syncAttempts = GeneratedColumn<int>(
+    'sync_attempts',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _lastSyncAttemptAtMeta = const VerificationMeta(
+    'lastSyncAttemptAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastSyncAttemptAt =
+      GeneratedColumn<DateTime>(
+        'last_sync_attempt_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _syncErrorMeta = const VerificationMeta(
+    'syncError',
+  );
+  @override
+  late final GeneratedColumn<String> syncError = GeneratedColumn<String>(
+    'sync_error',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -287,6 +345,11 @@ class $InspectionReportsTable extends InspectionReports
     hasWater,
     hasEnergy,
     hasGas,
+    syncStatus,
+    remoteRevision,
+    syncAttempts,
+    lastSyncAttemptAt,
+    syncError,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -466,6 +529,45 @@ class $InspectionReportsTable extends InspectionReports
         hasGas.isAcceptableOrUnknown(data['has_gas']!, _hasGasMeta),
       );
     }
+    if (data.containsKey('sync_status')) {
+      context.handle(
+        _syncStatusMeta,
+        syncStatus.isAcceptableOrUnknown(data['sync_status']!, _syncStatusMeta),
+      );
+    }
+    if (data.containsKey('remote_revision')) {
+      context.handle(
+        _remoteRevisionMeta,
+        remoteRevision.isAcceptableOrUnknown(
+          data['remote_revision']!,
+          _remoteRevisionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('sync_attempts')) {
+      context.handle(
+        _syncAttemptsMeta,
+        syncAttempts.isAcceptableOrUnknown(
+          data['sync_attempts']!,
+          _syncAttemptsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_sync_attempt_at')) {
+      context.handle(
+        _lastSyncAttemptAtMeta,
+        lastSyncAttemptAt.isAcceptableOrUnknown(
+          data['last_sync_attempt_at']!,
+          _lastSyncAttemptAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('sync_error')) {
+      context.handle(
+        _syncErrorMeta,
+        syncError.isAcceptableOrUnknown(data['sync_error']!, _syncErrorMeta),
+      );
+    }
     return context;
   }
 
@@ -563,6 +665,26 @@ class $InspectionReportsTable extends InspectionReports
         DriftSqlType.bool,
         data['${effectivePrefix}has_gas'],
       )!,
+      syncStatus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sync_status'],
+      )!,
+      remoteRevision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}remote_revision'],
+      ),
+      syncAttempts: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sync_attempts'],
+      )!,
+      lastSyncAttemptAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_sync_attempt_at'],
+      ),
+      syncError: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sync_error'],
+      ),
     );
   }
 
@@ -615,6 +737,20 @@ class InspectionReport extends DataClass
   final bool hasWater;
   final bool hasEnergy;
   final bool hasGas;
+
+  /// `InspectionSyncStatus`.
+  final String syncStatus;
+
+  /// `revision` del último `PUT` aceptado.
+  final int? remoteRevision;
+
+  /// Intentos de envío desde el último éxito, para espaciar los reintentos.
+  final int syncAttempts;
+  final DateTime? lastSyncAttemptAt;
+
+  /// Último error del envío, para mostrarlo; null si el último paso salió
+  /// bien. Nunca lleva URLs firmadas ni tokens.
+  final String? syncError;
   const InspectionReport({
     required this.id,
     required this.reportType,
@@ -638,6 +774,11 @@ class InspectionReport extends DataClass
     required this.hasWater,
     required this.hasEnergy,
     required this.hasGas,
+    required this.syncStatus,
+    this.remoteRevision,
+    required this.syncAttempts,
+    this.lastSyncAttemptAt,
+    this.syncError,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -682,6 +823,17 @@ class InspectionReport extends DataClass
     map['has_water'] = Variable<bool>(hasWater);
     map['has_energy'] = Variable<bool>(hasEnergy);
     map['has_gas'] = Variable<bool>(hasGas);
+    map['sync_status'] = Variable<String>(syncStatus);
+    if (!nullToAbsent || remoteRevision != null) {
+      map['remote_revision'] = Variable<int>(remoteRevision);
+    }
+    map['sync_attempts'] = Variable<int>(syncAttempts);
+    if (!nullToAbsent || lastSyncAttemptAt != null) {
+      map['last_sync_attempt_at'] = Variable<DateTime>(lastSyncAttemptAt);
+    }
+    if (!nullToAbsent || syncError != null) {
+      map['sync_error'] = Variable<String>(syncError);
+    }
     return map;
   }
 
@@ -727,6 +879,17 @@ class InspectionReport extends DataClass
       hasWater: Value(hasWater),
       hasEnergy: Value(hasEnergy),
       hasGas: Value(hasGas),
+      syncStatus: Value(syncStatus),
+      remoteRevision: remoteRevision == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteRevision),
+      syncAttempts: Value(syncAttempts),
+      lastSyncAttemptAt: lastSyncAttemptAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastSyncAttemptAt),
+      syncError: syncError == null && nullToAbsent
+          ? const Value.absent()
+          : Value(syncError),
     );
   }
 
@@ -760,6 +923,13 @@ class InspectionReport extends DataClass
       hasWater: serializer.fromJson<bool>(json['hasWater']),
       hasEnergy: serializer.fromJson<bool>(json['hasEnergy']),
       hasGas: serializer.fromJson<bool>(json['hasGas']),
+      syncStatus: serializer.fromJson<String>(json['syncStatus']),
+      remoteRevision: serializer.fromJson<int?>(json['remoteRevision']),
+      syncAttempts: serializer.fromJson<int>(json['syncAttempts']),
+      lastSyncAttemptAt: serializer.fromJson<DateTime?>(
+        json['lastSyncAttemptAt'],
+      ),
+      syncError: serializer.fromJson<String?>(json['syncError']),
     );
   }
   @override
@@ -788,6 +958,11 @@ class InspectionReport extends DataClass
       'hasWater': serializer.toJson<bool>(hasWater),
       'hasEnergy': serializer.toJson<bool>(hasEnergy),
       'hasGas': serializer.toJson<bool>(hasGas),
+      'syncStatus': serializer.toJson<String>(syncStatus),
+      'remoteRevision': serializer.toJson<int?>(remoteRevision),
+      'syncAttempts': serializer.toJson<int>(syncAttempts),
+      'lastSyncAttemptAt': serializer.toJson<DateTime?>(lastSyncAttemptAt),
+      'syncError': serializer.toJson<String?>(syncError),
     };
   }
 
@@ -814,6 +989,11 @@ class InspectionReport extends DataClass
     bool? hasWater,
     bool? hasEnergy,
     bool? hasGas,
+    String? syncStatus,
+    Value<int?> remoteRevision = const Value.absent(),
+    int? syncAttempts,
+    Value<DateTime?> lastSyncAttemptAt = const Value.absent(),
+    Value<String?> syncError = const Value.absent(),
   }) => InspectionReport(
     id: id ?? this.id,
     reportType: reportType ?? this.reportType,
@@ -843,6 +1023,15 @@ class InspectionReport extends DataClass
     hasWater: hasWater ?? this.hasWater,
     hasEnergy: hasEnergy ?? this.hasEnergy,
     hasGas: hasGas ?? this.hasGas,
+    syncStatus: syncStatus ?? this.syncStatus,
+    remoteRevision: remoteRevision.present
+        ? remoteRevision.value
+        : this.remoteRevision,
+    syncAttempts: syncAttempts ?? this.syncAttempts,
+    lastSyncAttemptAt: lastSyncAttemptAt.present
+        ? lastSyncAttemptAt.value
+        : this.lastSyncAttemptAt,
+    syncError: syncError.present ? syncError.value : this.syncError,
   );
   InspectionReport copyWithCompanion(InspectionReportsCompanion data) {
     return InspectionReport(
@@ -890,6 +1079,19 @@ class InspectionReport extends DataClass
       hasWater: data.hasWater.present ? data.hasWater.value : this.hasWater,
       hasEnergy: data.hasEnergy.present ? data.hasEnergy.value : this.hasEnergy,
       hasGas: data.hasGas.present ? data.hasGas.value : this.hasGas,
+      syncStatus: data.syncStatus.present
+          ? data.syncStatus.value
+          : this.syncStatus,
+      remoteRevision: data.remoteRevision.present
+          ? data.remoteRevision.value
+          : this.remoteRevision,
+      syncAttempts: data.syncAttempts.present
+          ? data.syncAttempts.value
+          : this.syncAttempts,
+      lastSyncAttemptAt: data.lastSyncAttemptAt.present
+          ? data.lastSyncAttemptAt.value
+          : this.lastSyncAttemptAt,
+      syncError: data.syncError.present ? data.syncError.value : this.syncError,
     );
   }
 
@@ -917,7 +1119,12 @@ class InspectionReport extends DataClass
           ..write('accessNotes: $accessNotes, ')
           ..write('hasWater: $hasWater, ')
           ..write('hasEnergy: $hasEnergy, ')
-          ..write('hasGas: $hasGas')
+          ..write('hasGas: $hasGas, ')
+          ..write('syncStatus: $syncStatus, ')
+          ..write('remoteRevision: $remoteRevision, ')
+          ..write('syncAttempts: $syncAttempts, ')
+          ..write('lastSyncAttemptAt: $lastSyncAttemptAt, ')
+          ..write('syncError: $syncError')
           ..write(')'))
         .toString();
   }
@@ -946,6 +1153,11 @@ class InspectionReport extends DataClass
     hasWater,
     hasEnergy,
     hasGas,
+    syncStatus,
+    remoteRevision,
+    syncAttempts,
+    lastSyncAttemptAt,
+    syncError,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -972,7 +1184,12 @@ class InspectionReport extends DataClass
           other.accessNotes == this.accessNotes &&
           other.hasWater == this.hasWater &&
           other.hasEnergy == this.hasEnergy &&
-          other.hasGas == this.hasGas);
+          other.hasGas == this.hasGas &&
+          other.syncStatus == this.syncStatus &&
+          other.remoteRevision == this.remoteRevision &&
+          other.syncAttempts == this.syncAttempts &&
+          other.lastSyncAttemptAt == this.lastSyncAttemptAt &&
+          other.syncError == this.syncError);
 }
 
 class InspectionReportsCompanion extends UpdateCompanion<InspectionReport> {
@@ -998,6 +1215,11 @@ class InspectionReportsCompanion extends UpdateCompanion<InspectionReport> {
   final Value<bool> hasWater;
   final Value<bool> hasEnergy;
   final Value<bool> hasGas;
+  final Value<String> syncStatus;
+  final Value<int?> remoteRevision;
+  final Value<int> syncAttempts;
+  final Value<DateTime?> lastSyncAttemptAt;
+  final Value<String?> syncError;
   final Value<int> rowid;
   const InspectionReportsCompanion({
     this.id = const Value.absent(),
@@ -1022,6 +1244,11 @@ class InspectionReportsCompanion extends UpdateCompanion<InspectionReport> {
     this.hasWater = const Value.absent(),
     this.hasEnergy = const Value.absent(),
     this.hasGas = const Value.absent(),
+    this.syncStatus = const Value.absent(),
+    this.remoteRevision = const Value.absent(),
+    this.syncAttempts = const Value.absent(),
+    this.lastSyncAttemptAt = const Value.absent(),
+    this.syncError = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   InspectionReportsCompanion.insert({
@@ -1047,6 +1274,11 @@ class InspectionReportsCompanion extends UpdateCompanion<InspectionReport> {
     this.hasWater = const Value.absent(),
     this.hasEnergy = const Value.absent(),
     this.hasGas = const Value.absent(),
+    this.syncStatus = const Value.absent(),
+    this.remoteRevision = const Value.absent(),
+    this.syncAttempts = const Value.absent(),
+    this.lastSyncAttemptAt = const Value.absent(),
+    this.syncError = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        propertyLabel = Value(propertyLabel),
@@ -1076,6 +1308,11 @@ class InspectionReportsCompanion extends UpdateCompanion<InspectionReport> {
     Expression<bool>? hasWater,
     Expression<bool>? hasEnergy,
     Expression<bool>? hasGas,
+    Expression<String>? syncStatus,
+    Expression<int>? remoteRevision,
+    Expression<int>? syncAttempts,
+    Expression<DateTime>? lastSyncAttemptAt,
+    Expression<String>? syncError,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1101,6 +1338,11 @@ class InspectionReportsCompanion extends UpdateCompanion<InspectionReport> {
       if (hasWater != null) 'has_water': hasWater,
       if (hasEnergy != null) 'has_energy': hasEnergy,
       if (hasGas != null) 'has_gas': hasGas,
+      if (syncStatus != null) 'sync_status': syncStatus,
+      if (remoteRevision != null) 'remote_revision': remoteRevision,
+      if (syncAttempts != null) 'sync_attempts': syncAttempts,
+      if (lastSyncAttemptAt != null) 'last_sync_attempt_at': lastSyncAttemptAt,
+      if (syncError != null) 'sync_error': syncError,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1128,6 +1370,11 @@ class InspectionReportsCompanion extends UpdateCompanion<InspectionReport> {
     Value<bool>? hasWater,
     Value<bool>? hasEnergy,
     Value<bool>? hasGas,
+    Value<String>? syncStatus,
+    Value<int?>? remoteRevision,
+    Value<int>? syncAttempts,
+    Value<DateTime?>? lastSyncAttemptAt,
+    Value<String?>? syncError,
     Value<int>? rowid,
   }) {
     return InspectionReportsCompanion(
@@ -1153,6 +1400,11 @@ class InspectionReportsCompanion extends UpdateCompanion<InspectionReport> {
       hasWater: hasWater ?? this.hasWater,
       hasEnergy: hasEnergy ?? this.hasEnergy,
       hasGas: hasGas ?? this.hasGas,
+      syncStatus: syncStatus ?? this.syncStatus,
+      remoteRevision: remoteRevision ?? this.remoteRevision,
+      syncAttempts: syncAttempts ?? this.syncAttempts,
+      lastSyncAttemptAt: lastSyncAttemptAt ?? this.lastSyncAttemptAt,
+      syncError: syncError ?? this.syncError,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1226,6 +1478,21 @@ class InspectionReportsCompanion extends UpdateCompanion<InspectionReport> {
     if (hasGas.present) {
       map['has_gas'] = Variable<bool>(hasGas.value);
     }
+    if (syncStatus.present) {
+      map['sync_status'] = Variable<String>(syncStatus.value);
+    }
+    if (remoteRevision.present) {
+      map['remote_revision'] = Variable<int>(remoteRevision.value);
+    }
+    if (syncAttempts.present) {
+      map['sync_attempts'] = Variable<int>(syncAttempts.value);
+    }
+    if (lastSyncAttemptAt.present) {
+      map['last_sync_attempt_at'] = Variable<DateTime>(lastSyncAttemptAt.value);
+    }
+    if (syncError.present) {
+      map['sync_error'] = Variable<String>(syncError.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1257,6 +1524,11 @@ class InspectionReportsCompanion extends UpdateCompanion<InspectionReport> {
           ..write('hasWater: $hasWater, ')
           ..write('hasEnergy: $hasEnergy, ')
           ..write('hasGas: $hasGas, ')
+          ..write('syncStatus: $syncStatus, ')
+          ..write('remoteRevision: $remoteRevision, ')
+          ..write('syncAttempts: $syncAttempts, ')
+          ..write('lastSyncAttemptAt: $lastSyncAttemptAt, ')
+          ..write('syncError: $syncError, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4031,6 +4303,11 @@ typedef $$InspectionReportsTableCreateCompanionBuilder =
       Value<bool> hasWater,
       Value<bool> hasEnergy,
       Value<bool> hasGas,
+      Value<String> syncStatus,
+      Value<int?> remoteRevision,
+      Value<int> syncAttempts,
+      Value<DateTime?> lastSyncAttemptAt,
+      Value<String?> syncError,
       Value<int> rowid,
     });
 typedef $$InspectionReportsTableUpdateCompanionBuilder =
@@ -4057,6 +4334,11 @@ typedef $$InspectionReportsTableUpdateCompanionBuilder =
       Value<bool> hasWater,
       Value<bool> hasEnergy,
       Value<bool> hasGas,
+      Value<String> syncStatus,
+      Value<int?> remoteRevision,
+      Value<int> syncAttempts,
+      Value<DateTime?> lastSyncAttemptAt,
+      Value<String?> syncError,
       Value<int> rowid,
     });
 
@@ -4255,6 +4537,31 @@ class $$InspectionReportsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get remoteRevision => $composableBuilder(
+    column: $table.remoteRevision,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get syncAttempts => $composableBuilder(
+    column: $table.syncAttempts,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastSyncAttemptAt => $composableBuilder(
+    column: $table.lastSyncAttemptAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get syncError => $composableBuilder(
+    column: $table.syncError,
+    builder: (column) => ColumnFilters(column),
+  );
+
   Expression<bool> inspectionAreasRefs(
     Expression<bool> Function($$InspectionAreasTableFilterComposer f) f,
   ) {
@@ -4449,6 +4756,31 @@ class $$InspectionReportsTableOrderingComposer
     column: $table.hasGas,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get remoteRevision => $composableBuilder(
+    column: $table.remoteRevision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get syncAttempts => $composableBuilder(
+    column: $table.syncAttempts,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lastSyncAttemptAt => $composableBuilder(
+    column: $table.lastSyncAttemptAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get syncError => $composableBuilder(
+    column: $table.syncError,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$InspectionReportsTableAnnotationComposer
@@ -4547,6 +4879,29 @@ class $$InspectionReportsTableAnnotationComposer
 
   GeneratedColumn<bool> get hasGas =>
       $composableBuilder(column: $table.hasGas, builder: (column) => column);
+
+  GeneratedColumn<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get remoteRevision => $composableBuilder(
+    column: $table.remoteRevision,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get syncAttempts => $composableBuilder(
+    column: $table.syncAttempts,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get lastSyncAttemptAt => $composableBuilder(
+    column: $table.lastSyncAttemptAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get syncError =>
+      $composableBuilder(column: $table.syncError, builder: (column) => column);
 
   Expression<T> inspectionAreasRefs<T extends Object>(
     Expression<T> Function($$InspectionAreasTableAnnotationComposer a) f,
@@ -4684,6 +5039,11 @@ class $$InspectionReportsTableTableManager
                 Value<bool> hasWater = const Value.absent(),
                 Value<bool> hasEnergy = const Value.absent(),
                 Value<bool> hasGas = const Value.absent(),
+                Value<String> syncStatus = const Value.absent(),
+                Value<int?> remoteRevision = const Value.absent(),
+                Value<int> syncAttempts = const Value.absent(),
+                Value<DateTime?> lastSyncAttemptAt = const Value.absent(),
+                Value<String?> syncError = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => InspectionReportsCompanion(
                 id: id,
@@ -4708,6 +5068,11 @@ class $$InspectionReportsTableTableManager
                 hasWater: hasWater,
                 hasEnergy: hasEnergy,
                 hasGas: hasGas,
+                syncStatus: syncStatus,
+                remoteRevision: remoteRevision,
+                syncAttempts: syncAttempts,
+                lastSyncAttemptAt: lastSyncAttemptAt,
+                syncError: syncError,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -4734,6 +5099,11 @@ class $$InspectionReportsTableTableManager
                 Value<bool> hasWater = const Value.absent(),
                 Value<bool> hasEnergy = const Value.absent(),
                 Value<bool> hasGas = const Value.absent(),
+                Value<String> syncStatus = const Value.absent(),
+                Value<int?> remoteRevision = const Value.absent(),
+                Value<int> syncAttempts = const Value.absent(),
+                Value<DateTime?> lastSyncAttemptAt = const Value.absent(),
+                Value<String?> syncError = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => InspectionReportsCompanion.insert(
                 id: id,
@@ -4758,6 +5128,11 @@ class $$InspectionReportsTableTableManager
                 hasWater: hasWater,
                 hasEnergy: hasEnergy,
                 hasGas: hasGas,
+                syncStatus: syncStatus,
+                remoteRevision: remoteRevision,
+                syncAttempts: syncAttempts,
+                lastSyncAttemptAt: lastSyncAttemptAt,
+                syncError: syncError,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

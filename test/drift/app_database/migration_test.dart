@@ -7,6 +7,7 @@ import 'generated/schema.dart';
 import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v2.dart' as v2;
 import 'generated/schema_v3.dart' as v3;
+import 'generated/schema_v4.dart' as v4;
 
 /// Pruebas de migración contra los esquemas guardados en `drift_schemas/`.
 ///
@@ -234,6 +235,42 @@ void main() {
             )
             .get();
         expect(tables, isEmpty);
+      },
+    );
+  });
+
+  test('v3 → v4 leaves every report unsent', () async {
+    const stamp = '2026-12-01T15:00:00.000Z';
+    await verifier.testWithDataIntegrity(
+      oldVersion: 3,
+      newVersion: 4,
+      createOld: v3.DatabaseAtV3.new,
+      createNew: v4.DatabaseAtV4.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, db) {
+        batch.insert(
+          db.inspectionReports,
+          v3.InspectionReportsCompanion.insert(
+            id: 'r1',
+            status: const Value('completed'),
+            propertyLabel: 'Apto 101',
+            advisorId: 7,
+            createdAt: stamp,
+            updatedAt: stamp,
+            completedAt: const Value(stamp),
+            hasWater: const Value(1),
+          ),
+        );
+      },
+      validateItems: (db) async {
+        final report = await db.select(db.inspectionReports).getSingle();
+        expect(report.status, 'completed');
+        expect(report.hasWater, 1);
+        expect(report.syncStatus, 'local');
+        expect(report.syncAttempts, 0);
+        expect(report.remoteRevision, isNull);
+        expect(report.lastSyncAttemptAt, isNull);
+        expect(report.syncError, isNull);
       },
     );
   });

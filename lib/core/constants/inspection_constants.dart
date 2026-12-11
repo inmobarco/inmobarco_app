@@ -114,7 +114,34 @@ class InspectionMediaKind {
 /// Valores de `inspection_media.upload_status`.
 class InspectionUploadStatus {
   InspectionUploadStatus._();
+
+  /// El servidor no la tiene (o la pide otra vez).
   static const String local = 'local';
+
+  /// El servidor la confirmó en R2.
+  static const String confirmed = 'confirmed';
+}
+
+/// Valores de `inspection_reports.sync_status`: dónde va el envío de un
+/// inventario a la API.
+class InspectionSyncStatus {
+  InspectionSyncStatus._();
+
+  /// El servidor no lo tiene, o se reabrió y hay que enviarlo de nuevo.
+  static const String local = 'local';
+
+  /// El servidor recibió el `PUT` y faltan fotos o el `submit`.
+  static const String receiving = 'receiving';
+
+  /// Entregado: ya no se puede cambiar.
+  static const String submitted = 'submitted';
+
+  /// La oficina lo dio de baja: no se sincroniza más.
+  static const String withdrawn = 'withdrawn';
+
+  /// Ya no se envía: entregado o dado de baja.
+  static bool isFinal(String status) =>
+      status == submitted || status == withdrawn;
 }
 
 /// Una sección del catálogo.

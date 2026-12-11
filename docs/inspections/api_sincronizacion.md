@@ -1,12 +1,9 @@
 Escrito para: quien conecta la sincronización de la app móvil (etapa 4). Se basa en el código actual de `main.py`, con el checklist de la etapa 2.5.
 
-> Guardado el 2026-12-11 como referencia para la etapa 4 (sincronización). La
-> app todavía no se conecta a estos endpoints; el esquema de Drift v3 ya tiene
-> los campos que pide el `PUT`. Ver "Notas para la app" al final.
->
-> **Pendiente en la API (2026-12-11):** los contadores (`meters`, `meter_id`)
-> se cambiaron por `has_water`, `has_energy` y `has_gas`. Este documento ya
-> describe el contrato nuevo; ver "Cambio: servicios en vez de contadores".
+> Guardado el 2026-12-11 como referencia para la etapa 4 (sincronización).
+> El esquema de Drift v4 tiene los campos del `PUT` y el estado del envío;
+> `InspectionPayload` arma el cuerpo e `InspectionApiService` llama los
+> endpoints. Ver "Notas para la app" al final.
 
 # API de inventarios para la app móvil
 
@@ -361,10 +358,10 @@ Las columnas locales (`uploadStatus`, `attempts`, `lastError`, `syncedAt`) son p
   `inspection_checklist.dart`) se aplican en la app para que el `PUT` no
   responda 422.
 
-### Cambio: servicios en vez de contadores (2026-12-11, pendiente en la API)
+### Cambio: servicios en vez de contadores (2026-12-11, ya aplicado en la API)
 
 La sección General ya no pide lectura, número ni foto de los contadores: solo
-un check por servicio (agua, energía, gas). En la API hay que:
+un check por servicio (agua, energía, gas). En la API se hizo esto:
 
 1. Quitar `meters` del cuerpo del `PUT` y la tabla de contadores.
 2. Agregar al inventario `has_water`, `has_energy` y `has_gas` (booleanos,

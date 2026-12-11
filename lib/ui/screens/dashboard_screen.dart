@@ -82,7 +82,7 @@ class DashboardScreen extends StatelessWidget {
                       ),
                     ),
                     TextButton(
-                      onPressed: () => endSession(context),
+                      onPressed: () => requestLogout(context),
                       child: const Text('Salir', style: TextStyle(color: AppColors.error)),
                     ),
                   ],

@@ -1,7 +1,7 @@
 import 'package:drift/drift.dart';
 
-/// Tablas del inventario de inmuebles (esquema v3: checklist por sección y
-/// servicios del inmueble).
+/// Tablas del inventario de inmuebles (esquema v4: checklist por sección,
+/// servicios del inmueble y estado de envío a la API).
 ///
 /// Todas las fechas se guardan en UTC. Los ids son UUID v4 generados en el
 /// teléfono, para que la sincronización futura no tenga que reasignarlos.
@@ -58,6 +58,23 @@ class InspectionReports extends Table {
   BoolColumn get hasWater => boolean().withDefault(const Constant(false))();
   BoolColumn get hasEnergy => boolean().withDefault(const Constant(false))();
   BoolColumn get hasGas => boolean().withDefault(const Constant(false))();
+
+  // Columnas de la v4: envío a la API (etapa 4). [syncedAt] (v1) guarda el
+  // `submitted_at` que devuelve el servidor.
+
+  /// `InspectionSyncStatus`.
+  TextColumn get syncStatus => text().withDefault(const Constant('local'))();
+
+  /// `revision` del último `PUT` aceptado.
+  IntColumn get remoteRevision => integer().nullable()();
+
+  /// Intentos de envío desde el último éxito, para espaciar los reintentos.
+  IntColumn get syncAttempts => integer().withDefault(const Constant(0))();
+  DateTimeColumn get lastSyncAttemptAt => dateTime().nullable()();
+
+  /// Último error del envío, para mostrarlo; null si el último paso salió
+  /// bien. Nunca lleva URLs firmadas ni tokens.
+  TextColumn get syncError => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};

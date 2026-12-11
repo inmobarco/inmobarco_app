@@ -28,7 +28,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'inmobarco_local'));
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -41,7 +41,11 @@ class AppDatabase extends _$AppDatabase {
       await m.runMigrationSteps(
         from: from,
         to: to,
-        steps: migrationSteps(from1To2: _from1To2, from2To3: _from2To3),
+        steps: migrationSteps(
+          from1To2: _from1To2,
+          from2To3: _from2To3,
+          from3To4: _from3To4,
+        ),
       );
     },
     beforeOpen: (details) async {
@@ -118,5 +122,19 @@ class AppDatabase extends _$AppDatabase {
     // Recrear la tabla quita `meter_id`, su llave foránea y el CHECK viejo.
     await m.alterTable(TableMigration(schema.inspectionMedia));
     await m.deleteTable('inspection_meters');
+  }
+
+  /// v4: estado del envío a la API. Todo inventario existente queda `local`
+  /// (nunca se ha enviado).
+  static Future<void> _from3To4(Migrator m, Schema4 schema) async {
+    for (final column in [
+      schema.inspectionReports.syncStatus,
+      schema.inspectionReports.remoteRevision,
+      schema.inspectionReports.syncAttempts,
+      schema.inspectionReports.lastSyncAttemptAt,
+      schema.inspectionReports.syncError,
+    ]) {
+      await m.addColumn(schema.inspectionReports, column);
+    }
   }
 }
