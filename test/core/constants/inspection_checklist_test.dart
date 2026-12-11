@@ -82,17 +82,8 @@ void main() {
       [false, true, true, false],
     );
     expect(
-      [for (final s in InspectionMeterService.values) s.canBeAbsent],
-      [false, false, true],
+      [for (final s in InspectionService.values) s.value],
+      ['has_water', 'has_energy', 'has_gas'],
     );
-  });
-
-  test('readings the API accepts', () {
-    for (final ok in [0.0, 1.5, 12345.125, 999999999.999]) {
-      expect(InspectionLimits.isValidReading(ok), isTrue, reason: '$ok');
-    }
-    for (final bad in [-0.5, 1.0005, 1e9, double.nan, double.infinity]) {
-      expect(InspectionLimits.isValidReading(bad), isFalse, reason: '$bad');
-    }
   });
 }

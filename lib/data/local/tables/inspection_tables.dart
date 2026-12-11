@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
-/// Tablas del inventario de inmuebles (esquema v2: checklist por sección).
+/// Tablas del inventario de inmuebles (esquema v3: checklist por sección y
+/// servicios del inmueble).
 ///
 /// Todas las fechas se guardan en UTC. Los ids son UUID v4 generados en el
 /// teléfono, para que la sincronización futura no tenga que reasignarlos.
@@ -51,6 +52,12 @@ class InspectionReports extends Table {
   IntColumn get remotesCount => integer().nullable()();
   IntColumn get cardsCount => integer().nullable()();
   TextColumn get accessNotes => text().withDefault(const Constant(''))();
+
+  // Columnas de la v3: servicios con los que cuenta el inmueble
+  // (`InspectionService`). Un check cada uno; sin marcar = no lo tiene.
+  BoolColumn get hasWater => boolean().withDefault(const Constant(false))();
+  BoolColumn get hasEnergy => boolean().withDefault(const Constant(false))();
+  BoolColumn get hasGas => boolean().withDefault(const Constant(false))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -111,34 +118,6 @@ class InspectionItems extends Table {
   ];
 }
 
-/// Contador de un servicio. Cada inventario tiene uno por servicio.
-@DataClassName('InspectionMeter')
-class InspectionMeters extends Table {
-  TextColumn get id => text()();
-  TextColumn get reportId =>
-      text().references(InspectionReports, #id, onDelete: KeyAction.cascade)();
-
-  /// `InspectionMeterService`.
-  TextColumn get service => text()();
-  TextColumn get meterNumber => text().nullable()();
-
-  /// Obligatoria salvo [notPresent].
-  RealColumn get reading => real().nullable()();
-
-  /// "No tiene": solo el gas.
-  BoolColumn get notPresent => boolean().withDefault(const Constant(false))();
-  DateTimeColumn get createdAt => dateTime()();
-  DateTimeColumn get updatedAt => dateTime()();
-
-  @override
-  Set<Column> get primaryKey => {id};
-
-  @override
-  List<Set<Column>> get uniqueKeys => [
-    {reportId, service},
-  ];
-}
-
 @DataClassName('InspectionMedia')
 @TableIndex(name: 'idx_inspection_media_report', columns: {#reportId})
 @TableIndex(name: 'idx_inspection_media_area', columns: {#areaId})
@@ -191,13 +170,6 @@ class InspectionMediaItems extends Table {
     onDelete: KeyAction.setNull,
   )();
 
-  /// Contador que muestra la foto. La foto va en la sección `general`.
-  TextColumn get meterId => text().nullable().references(
-    InspectionMeters,
-    #id,
-    onDelete: KeyAction.setNull,
-  )();
-
   /// `InspectionShotSlot`: toma guiada de la sección.
   TextColumn get shotSlot => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
@@ -212,10 +184,9 @@ class InspectionMediaItems extends Table {
     {areaId, shotSlot},
   ];
 
-  /// Una foto se liga a lo sumo a un elemento, un contador o una toma.
+  /// Una foto se liga a lo sumo a un elemento o a una toma.
   @override
   List<String> get customConstraints => [
-    'CHECK ((item_id IS NOT NULL) + (meter_id IS NOT NULL) + '
-        '(shot_slot IS NOT NULL) <= 1)',
+    'CHECK ((item_id IS NOT NULL) + (shot_slot IS NOT NULL) <= 1)',
   ];
 }

@@ -41,7 +41,6 @@ void main() {
     String reportId, {
     String? areaId,
     String? itemId,
-    String? meterId,
     InspectionShotSlot? shotSlot,
     int? maxPhotos,
   }) async {
@@ -51,7 +50,6 @@ void main() {
       id,
       areaId: areaId,
       itemId: itemId,
-      meterId: meterId,
       shotSlot: shotSlot,
     );
     if (maxPhotos == null) {
@@ -80,13 +78,6 @@ void main() {
       reportId,
     )).singleWhere((i) => i.areaId == area.id && i.itemSlug == slug);
   }
-
-  Future<InspectionMeter> meterOf(
-    String reportId,
-    InspectionMeterService service,
-  ) async => (await dao.getMeters(
-    reportId,
-  )).singleWhere((m) => m.service == service.value);
 
   Future<InspectionValidation> validate(String reportId) async =>
       (await dao.getSnapshot(reportId))!.validate();
@@ -135,7 +126,7 @@ void main() {
       expect((await dao.getReport(id))!.reportType, 'move_out');
     });
 
-    test('creates the catalog items unchecked and the three meters', () async {
+    test('creates the catalog items unchecked and no service marked', () async {
       final id = await newReport();
       final snapshot = (await dao.getSnapshot(id))!;
       for (final area in snapshot.areas) {
@@ -153,25 +144,21 @@ void main() {
       }
       expect(snapshot.items, hasLength(2 + 10 + 11 + 7));
       expect(
-        [for (final m in snapshot.meters) m.service],
-        ['energy', 'water', 'gas'],
-      );
-      expect(
-        snapshot.meters.every((m) => m.reading == null && !m.notPresent),
-        isTrue,
+        [for (final s in InspectionService.values) snapshot.hasService(s)],
+        [false, false, false],
       );
     });
 
     test('is atomic: a failing insert leaves no report behind', () async {
-      // El primer inventario usa 38 ids (1 + 4 secciones + 30 elementos + 3
-      // contadores). La primera sección del segundo reusa el id de la
-      // primera del primero: falla después del insert del inventario.
+      // El primer inventario usa 35 ids (1 + 4 secciones + 30 elementos). La
+      // primera sección del segundo reusa el id de la primera del primero:
+      // falla después del insert del inventario.
       var n = 0;
       final failing = InspectionDao(
         db,
         newId: () {
           n++;
-          return n == 40 ? 'id2' : 'id$n';
+          return n == 37 ? 'id2' : 'id$n';
         },
       );
       await failing.createReport(
@@ -191,7 +178,6 @@ void main() {
       expect(reports.map((r) => r.id), ['id1']);
       expect(await db.select(db.inspectionAreas).get(), hasLength(4));
       expect(await db.select(db.inspectionItems).get(), hasLength(30));
-      expect(await db.select(db.inspectionMeters).get(), hasLength(3));
     });
   });
 
@@ -229,7 +215,7 @@ void main() {
       return 'old';
     }
 
-    test('adds General first, the items and the meters', () async {
+    test('adds General first and the items', () async {
       final id = await preChecklistReport();
       await addPhoto(id, areaId: 'old-cocina');
 
@@ -244,7 +230,6 @@ void main() {
       expect(snapshot.generalArea!.isRequired, isTrue);
       expect(snapshot.itemsOf('old-cocina'), hasLength(10));
       expect(snapshot.itemsOf(snapshot.generalArea!.id), hasLength(2));
-      expect(snapshot.meters, hasLength(3));
       expect(await labels(id), ['cocina_1'], reason: 'photos untouched');
     });
 
@@ -258,7 +243,6 @@ void main() {
       final snapshot = (await dao.getSnapshot(id))!;
       expect(snapshot.areas, hasLength(4));
       expect(snapshot.items, hasLength(30));
-      expect(snapshot.meters, hasLength(3));
       expect((await itemOf(id, 'cocina', 'puerta')).condition, 'poor');
     });
 
@@ -537,32 +521,11 @@ void main() {
       );
     });
 
-    test('a meter photo goes to General', () async {
-      final id = await newReport();
-      final water = await meterOf(id, InspectionMeterService.water);
-      await addPhoto(id, meterId: water.id);
-      final photo = (await dao.getPhotos(id)).single;
-      expect(photo.area.areaType, 'general');
-      expect(photo.media.meterId, water.id);
-      expect(photo.label, 'foto_1');
-      await expectLater(
-        addPhoto(id, meterId: water.id, areaId: 'not-general'),
-        throwsArgumentError,
-      );
-    });
-
-    test('items and meters of another report are refused', () async {
+    test('items of another report are refused', () async {
       final id = await newReport();
       final other = await newReport();
       await expectLater(
         addPhoto(id, itemId: (await itemOf(other, 'sala', 'pisos')).id),
-        throwsInspection(InspectionError.notFound),
-      );
-      await expectLater(
-        addPhoto(
-          id,
-          meterId: (await meterOf(other, InspectionMeterService.gas)).id,
-        ),
         throwsInspection(InspectionError.notFound),
       );
       await expectLater(
@@ -574,11 +537,6 @@ void main() {
     test('a photo links to one thing at most', () async {
       final id = await newReport();
       final meson = await itemOf(id, 'cocina', 'meson');
-      final gas = await meterOf(id, InspectionMeterService.gas);
-      expect(
-        () => addPhoto(id, itemId: meson.id, meterId: gas.id),
-        throwsArgumentError,
-      );
       expect(
         () => addPhoto(
           id,
@@ -634,7 +592,7 @@ void main() {
       expect(snapshot.freePhotosOf(cocina.id), isEmpty);
     });
 
-    test('deleting a linked item or meter keeps the photo', () async {
+    test('deleting a linked item keeps the photo', () async {
       final id = await newReport();
       final meson = await itemOf(id, 'cocina', 'meson');
       final mediaId = await addPhoto(id, itemId: meson.id);
@@ -735,59 +693,23 @@ void main() {
     });
   });
 
-  group('meters', () {
-    test('number and reading', () async {
+  group('services', () {
+    test('a check per service, unmarked by default', () async {
       final id = await newReport();
-      final energy = await meterOf(id, InspectionMeterService.energy);
-      await dao.updateMeterNumber(energy.id, ' 123456 ');
-      await dao.updateMeterReading(energy.id, 12345.125);
-      var meter = await meterOf(id, InspectionMeterService.energy);
-      expect(meter.meterNumber, '123456');
-      expect(meter.reading, 12345.125);
-
-      await dao.updateMeterNumber(energy.id, '');
-      await dao.updateMeterReading(energy.id, null);
-      meter = await meterOf(id, InspectionMeterService.energy);
-      expect(meter.meterNumber, isNull);
-      expect(meter.reading, isNull);
-    });
-
-    test('rejects readings the API would refuse', () async {
-      final id = await newReport();
-      final water = await meterOf(id, InspectionMeterService.water);
-      for (final bad in [-1.0, 1.2345, 1e9, double.nan]) {
-        expect(
-          () => dao.updateMeterReading(water.id, bad),
-          throwsArgumentError,
-          reason: '$bad',
-        );
+      Future<List<bool>> services() async {
+        final snapshot = (await dao.getSnapshot(id))!;
+        return [
+          for (final s in InspectionService.values) snapshot.hasService(s),
+        ];
       }
-      await dao.updateMeterReading(water.id, 999999999.999);
-      await dao.updateMeterReading(water.id, 0);
+
+      expect(await services(), [false, false, false]);
+      await dao.setService(id, InspectionService.water, true);
+      await dao.setService(id, InspectionService.gas, true);
+      expect(await services(), [true, false, true]);
+      await dao.setService(id, InspectionService.gas, false);
+      expect(await services(), [true, false, false]);
     });
-
-    test(
-      'only gas can be marked "No tiene", which clears the reading',
-      () async {
-        final id = await newReport();
-        final gas = await meterOf(id, InspectionMeterService.gas);
-        await dao.updateMeterReading(gas.id, 10);
-        await dao.setMeterNotPresent(gas.id, true);
-        var meter = await meterOf(id, InspectionMeterService.gas);
-        expect(meter.notPresent, isTrue);
-        expect(meter.reading, isNull);
-        await dao.setMeterNotPresent(gas.id, false);
-        meter = await meterOf(id, InspectionMeterService.gas);
-        expect(meter.notPresent, isFalse);
-
-        final energy = await meterOf(id, InspectionMeterService.energy);
-        await expectLater(
-          dao.setMeterNotPresent(energy.id, true),
-          throwsArgumentError,
-        );
-        await dao.setMeterNotPresent(energy.id, false);
-      },
-    );
   });
 
   group('validation', () {
@@ -802,10 +724,7 @@ void main() {
       expect(validation.firstIncompleteAreaId, general.id);
       expect(validation.summary(), [
         'General: 2 elementos sin revisar, sin contar: llaves, controles '
-            'remotos, tarjetas o tags, falta la lectura de energía, falta la '
-            'foto del contador de energía, falta la lectura de agua, falta la '
-            'foto del contador de agua, falta la lectura de gas, falta la '
-            'foto del contador de gas.',
+            'remotos, tarjetas o tags, falta al menos una foto.',
         'Cocina: faltan 2 tomas guiadas, 10 elementos sin revisar.',
         'Baño: faltan 2 tomas guiadas, 11 elementos sin revisar.',
         'Sala: faltan 2 tomas guiadas, 7 elementos sin revisar.',
@@ -868,17 +787,23 @@ void main() {
       );
     });
 
-    test('gas present needs reading and photo', () async {
+    test('services are not required; General needs a photo', () async {
       final id = await newReport();
       await fillChecklist(dao, id);
-      final gas = await meterOf(id, InspectionMeterService.gas);
-      await dao.setMeterNotPresent(gas.id, false);
-      expect((await validate(id)).summary(), [
-        'General: falta la lectura de gas, falta la foto del contador de gas.',
-      ]);
-      await dao.updateMeterReading(gas.id, 0);
-      await addPhoto(id, meterId: gas.id);
+      for (final service in InspectionService.values) {
+        await dao.setService(id, service, false);
+      }
       expect((await validate(id)).isComplete, isTrue);
+
+      final general = await areaOf(id, 'general');
+      for (final photo in (await dao.getPhotos(
+        id,
+      )).where((p) => p.area.id == general.id)) {
+        await dao.deletePhoto(photo.media.id);
+      }
+      expect((await validate(id)).summary(), [
+        'General: falta al menos una foto.',
+      ]);
     });
 
     test('an empty optional area only needs its checklist and shots', () async {
@@ -952,7 +877,6 @@ void main() {
         await addPhoto(id, areaId: room, shotSlot: slot);
       }
       final item = await itemOf(id, 'sala', 'pisos');
-      final meter = await meterOf(id, InspectionMeterService.energy);
       await dao.completeReport(id);
 
       final notDraft = throwsInspection(InspectionError.notDraft);
@@ -982,8 +906,10 @@ void main() {
       );
       await expectLater(dao.updateItemNotes(item.id, 'x'), notDraft);
       await expectLater(dao.markAllGood(room), notDraft);
-      await expectLater(dao.updateMeterReading(meter.id, 1), notDraft);
-      await expectLater(dao.updateMeterNumber(meter.id, '1'), notDraft);
+      await expectLater(
+        dao.setService(id, InspectionService.gas, true),
+        notDraft,
+      );
       await expectLater(dao.completeReport(id), notDraft);
     });
 
@@ -1051,7 +977,7 @@ void main() {
       expect(report.updatedAt.isAfter(before), isTrue);
     });
 
-    test('area, item and meter changes bump the report updated_at', () async {
+    test('area, item and service changes bump the report updated_at', () async {
       final id = await newReport();
       Future<DateTime> stamp() async => (await dao.getReport(id))!.updatedAt;
 
@@ -1065,8 +991,7 @@ void main() {
       expect((await stamp()).isAfter(before), isTrue);
 
       before = await stamp();
-      final water = await meterOf(id, InspectionMeterService.water);
-      await dao.updateMeterReading(water.id, 3);
+      await dao.setService(id, InspectionService.water, true);
       expect((await stamp()).isAfter(before), isTrue);
     });
   });
@@ -1082,7 +1007,7 @@ void main() {
     await expectation;
   });
 
-  test('deleteReport cascades to areas, items, meters and media', () async {
+  test('deleteReport cascades to areas, items and media', () async {
     final keep = await newReport();
     await addPhoto(keep);
     final id = await newReport();
@@ -1095,7 +1020,6 @@ void main() {
     for (final rows in [
       await db.select(db.inspectionAreas).get(),
       await db.select(db.inspectionItems).get(),
-      await db.select(db.inspectionMeters).get(),
       await db.select(db.inspectionMediaItems).get(),
     ]) {
       expect(rows.map((r) => (r as dynamic).reportId).toSet(), {keep});

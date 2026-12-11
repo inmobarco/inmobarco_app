@@ -277,7 +277,6 @@ void main() {
     final snapshot = await h.snapshot(tester);
     expect(snapshot.report.checklistVersion, 1);
     expect(snapshot.items, hasLength(12));
-    expect(snapshot.meters, hasLength(3));
 
     await h.unmount(tester);
   });
@@ -313,17 +312,8 @@ void main() {
       await h.unmount(tester);
     });
 
-    testWidgets('meter and guided shot photos', (tester) async {
+    testWidgets('guided shot photos', (tester) async {
       await h.createReport(tester);
-      final meters = (await h.snapshot(tester)).meters;
-      final meterPhoto = await h.addPhoto(tester, meterId: meters[1].id);
-      await h.pumpScreen(
-        tester,
-        InspectionPhotoScreen(reportId: h.reportId, mediaId: meterPhoto),
-      );
-      expect(find.text('Contador de agua'), findsOneWidget);
-      await h.unmount(tester);
-
       final sala = await h.area(tester, 'sala');
       final shot = await h.addPhoto(
         tester,

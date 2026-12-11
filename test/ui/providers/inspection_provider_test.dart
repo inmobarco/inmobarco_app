@@ -240,18 +240,12 @@ void main() {
       )).singleWhere((i) => i.areaId == a.id && i.itemSlug == slug);
     }
 
-    test('item, meter and shot photos are saved with their link', () async {
+    test('item and shot photos are saved with their link', () async {
       final cocina = await area('cocina');
-      final general = await area('general');
       final meson = await item('cocina', 'meson');
-      final water = (await dao.getMeters(reportId))[1];
 
       expect(
         await shootLinked(cocina.id, InspectionPhotoLink.item(meson.id)),
-        CaptureOutcome.queued,
-      );
-      expect(
-        await shootLinked(general.id, InspectionPhotoLink.meter(water.id)),
         CaptureOutcome.queued,
       );
       expect(
@@ -265,7 +259,6 @@ void main() {
 
       final snapshot = (await dao.getSnapshot(reportId))!;
       expect(snapshot.photosOfItem(meson.id).single.label, 'cocina_1');
-      expect(snapshot.photosOfMeter(water.id).single.label, 'foto_1');
       expect(
         snapshot.shotPhoto(cocina.id, InspectionShotSlot.panoDoor)!.label,
         'cocina_2',
@@ -273,16 +266,13 @@ void main() {
       expect(snapshot.freePhotosOf(cocina.id), isEmpty);
     });
 
-    test('pending counts per item, meter and shot', () async {
+    test('pending counts per item and shot', () async {
       final cocina = await area('cocina');
-      final general = await area('general');
       final meson = await item('cocina', 'meson');
-      final gas = (await dao.getMeters(reportId))[2];
       final gate = holdQueue();
       await shoot(areaId: cocina.id); // Libre: se está guardando.
       await shootLinked(cocina.id, InspectionPhotoLink.item(meson.id));
       await shootLinked(cocina.id, InspectionPhotoLink.item(meson.id));
-      await shootLinked(general.id, InspectionPhotoLink.meter(gas.id));
       await shootLinked(
         cocina.id,
         const InspectionPhotoLink.shot(InspectionShotSlot.panoOpposite),
@@ -291,7 +281,6 @@ void main() {
       expect(provider.pendingCountForArea(cocina.id), 4);
       expect(provider.pendingFreeCountForArea(cocina.id), 1);
       expect(provider.pendingCountForItem(meson.id), 2);
-      expect(provider.pendingCountForMeter(gas.id), 1);
       expect(
         provider.isShotPending(cocina.id, InspectionShotSlot.panoOpposite),
         isTrue,
@@ -590,7 +579,7 @@ void main() {
       }
     });
 
-    test('checklist, access and meter changes reach the database', () async {
+    test('checklist, access and service changes reach the database', () async {
       final sala = await area('sala');
       final items = await dao.getItems(reportId);
       final pisos = items.firstWhere(
@@ -603,10 +592,7 @@ void main() {
       await provider.saveContractNumber(reportId, 'c-77');
       await provider.setAccessCount(reportId, InspectionAccessField.keys, 2);
       await provider.saveAccessNotes(reportId, 'Buzón');
-      final meters = await dao.getMeters(reportId);
-      await provider.saveMeterNumber(meters[0].id, 'E-1');
-      await provider.saveMeterReading(meters[0].id, 10.5);
-      await provider.setMeterNotPresent(meters[2].id, true);
+      await provider.setService(reportId, InspectionService.gas, true);
 
       final snapshot = (await provider.watchSnapshot(reportId).first)!;
       final saved = snapshot.items.firstWhere((i) => i.id == pisos.id);
@@ -620,13 +606,8 @@ void main() {
       expect(snapshot.report.contractNumber, 'C-77');
       expect(snapshot.report.keysCount, 2);
       expect(snapshot.report.accessNotes, 'Buzón');
-      expect(snapshot.meters[0].meterNumber, 'E-1');
-      expect(snapshot.meters[0].reading, 10.5);
-      expect(snapshot.meters[2].notPresent, isTrue);
-      expect(
-        () => provider.saveMeterReading(meters[1].id, -1),
-        throwsArgumentError,
-      );
+      expect(snapshot.hasService(InspectionService.gas), isTrue);
+      expect(snapshot.hasService(InspectionService.water), isFalse);
     });
 
     test('autosave on a completed report is silently discarded', () async {

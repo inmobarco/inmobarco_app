@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/constants/inspection_checklist.dart';
@@ -17,7 +16,7 @@ import 'inspection_photo_screen.dart';
 
 /// Una sección del inventario, de arriba abajo: tomas guiadas, checklist
 /// (B / R / M / N/A), "Todo en buen estado", fotos libres y notas. En
-/// General además: llaves y accesos, y los contadores.
+/// General además: llaves y accesos, y los servicios del inmueble.
 ///
 /// Todo se guarda solo: los toques al instante y los textos con una pausa
 /// corta y, en todo caso, al salir o al mandar la app al fondo.
@@ -52,8 +51,6 @@ class _InspectionAreaScreenState extends State<InspectionAreaScreen>
   final _areaNotes = TextEditingController();
   final _accessNotes = TextEditingController();
   final _itemNotes = <String, TextEditingController>{};
-  final _meterNumbers = <String, TextEditingController>{};
-  final _meterReadings = <String, TextEditingController>{};
   bool _fieldsInitialized = false;
 
   // Guardado automático por campo: la clave identifica el campo.
@@ -120,16 +117,6 @@ class _InspectionAreaScreenState extends State<InspectionAreaScreen>
         () => TextEditingController(text: item.notes),
       );
     }
-    for (final meter in snapshot.meters) {
-      _meterNumbers.putIfAbsent(
-        meter.id,
-        () => TextEditingController(text: meter.meterNumber ?? ''),
-      );
-      _meterReadings.putIfAbsent(
-        meter.id,
-        () => TextEditingController(text: formatMeterReading(meter.reading)),
-      );
-    }
   }
 
   @override
@@ -148,11 +135,7 @@ class _InspectionAreaScreenState extends State<InspectionAreaScreen>
     _captureErrorsSub?.cancel();
     _areaNotes.dispose();
     _accessNotes.dispose();
-    for (final c in [
-      ..._itemNotes.values,
-      ..._meterNumbers.values,
-      ..._meterReadings.values,
-    ]) {
+    for (final c in _itemNotes.values) {
       c.dispose();
     }
     super.dispose();
@@ -194,21 +177,6 @@ class _InspectionAreaScreenState extends State<InspectionAreaScreen>
     () => _provider.saveItemNotes(itemId, _itemNotes[itemId]!.text),
   );
 
-  void _onMeterNumberChanged(String meterId) => _schedule(
-    'number:$meterId',
-    () => _provider.saveMeterNumber(meterId, _meterNumbers[meterId]!.text),
-  );
-
-  void _onMeterReadingChanged(String meterId) {
-    // Para que el error se vea mientras escribe.
-    setState(() {});
-    _schedule('reading:$meterId', () {
-      final reading = parseMeterReading(_meterReadings[meterId]!.text);
-      if (!reading.valid) return Future.value();
-      return _provider.saveMeterReading(meterId, reading.value);
-    });
-  }
-
   // ---------------------------------------------------------------------------
   // Acciones
   // ---------------------------------------------------------------------------
@@ -233,6 +201,9 @@ class _InspectionAreaScreenState extends State<InspectionAreaScreen>
 
   Future<void> _setAccess(InspectionAccessField field, int? count) =>
       _provider.setAccessCount(widget.reportId, field, count);
+
+  Future<void> _setService(InspectionService service, bool present) =>
+      _provider.setService(widget.reportId, service, present);
 
   Future<void> _photograph({
     InspectionPhotoLink? link,
@@ -319,12 +290,10 @@ class _InspectionAreaScreenState extends State<InspectionAreaScreen>
         if (_isGeneral) ...[
           const _SectionTitle('Llaves y accesos'),
           _buildAccess(snapshot),
-          const _SectionTitle('Contadores'),
-          for (final service in InspectionMeterService.values)
-            if (snapshot.meterFor(service) case final meter?)
-              _buildMeter(snapshot, service, meter),
+          const _SectionTitle('Servicios'),
+          _buildServices(snapshot),
         ],
-        _SectionTitle(slots.isEmpty && !_isGeneral ? 'Fotos' : 'Otras fotos'),
+        _SectionTitle(slots.isEmpty ? 'Fotos' : 'Otras fotos'),
         _buildFreePhotos(snapshot, area),
         const SizedBox(height: 16),
         if (_isDraft || _areaNotes.text.isNotEmpty)
@@ -610,128 +579,29 @@ class _InspectionAreaScreenState extends State<InspectionAreaScreen>
     );
   }
 
-  Widget _buildMeter(
-    InspectionSnapshot snapshot,
-    InspectionMeterService service,
-    InspectionMeter meter,
-  ) {
-    final absent = meter.notPresent && service.canBeAbsent;
-    final photos = snapshot.photosOfMeter(meter.id);
-    final pending = _provider.pendingCountForMeter(meter.id);
-    final readingText = _meterReadings[meter.id]!.text;
-    final reading = parseMeterReading(readingText);
-    final incomplete =
-        !absent && (meter.reading == null || photos.isEmpty || !reading.valid);
-    final title = 'Contador de ${service.label.toLowerCase()}';
+  /// Un check por servicio con el que cuenta el inmueble. No se exige: sin
+  /// marcar = no lo tiene.
+  Widget _buildServices(InspectionSnapshot snapshot) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
       decoration: BoxDecoration(
         color: AppColors.backgroundLevel1,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: incomplete
-              ? AppColors.error.withValues(alpha: 0.7)
-              : AppColors.borderLight,
-          width: incomplete ? 1.5 : 1,
-        ),
+        border: Border.all(color: AppColors.borderLight),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Icon(_meterIcon(service), color: AppColors.primaryColor),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  service.label,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textColor,
-                  ),
-                ),
-              ),
-              if (service.canBeAbsent) ...[
-                const Text(
-                  'No tiene',
-                  style: TextStyle(fontSize: 13, color: AppColors.textColor2),
-                ),
-                Switch(
-                  value: meter.notPresent,
-                  onChanged: _isDraft
-                      ? (v) {
-                          if (v) _meterReadings[meter.id]!.clear();
-                          _timers.remove('reading:${meter.id}')?.cancel();
-                          _saves.remove('reading:${meter.id}');
-                          _provider.setMeterNotPresent(meter.id, v);
-                        }
-                      : null,
-                ),
-              ],
-            ],
-          ),
-          if (!absent) ...[
-            const SizedBox(height: 6),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _meterReadings[meter.id],
-                    readOnly: !_isDraft,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-                    ],
-                    onChanged: (_) => _onMeterReadingChanged(meter.id),
-                    decoration: InputDecoration(
-                      labelText: 'Lectura',
-                      isDense: true,
-                      errorText: reading.valid
-                          ? null
-                          : 'Hasta 9 enteros y 3 decimales',
-                      errorMaxLines: 2,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    controller: _meterNumbers[meter.id],
-                    readOnly: !_isDraft,
-                    maxLength: InspectionLimits.meterNumberMax,
-                    onChanged: (_) => _onMeterNumberChanged(meter.id),
-                    decoration: const InputDecoration(
-                      labelText: 'N.º (opcional)',
-                      isDense: true,
-                      counterText: '',
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            _LinkedPhotos(
-              photos: photos,
-              pending: pending,
-              provider: _provider,
-              missing: photos.isEmpty,
-              buttonLabel: 'Foto del contador',
-              onOpen: _openPhoto,
-              onTake: _isDraft
-                  ? () => _photograph(
-                      link: InspectionPhotoLink.meter(meter.id),
-                      target: title,
-                    )
+          for (final service in InspectionService.values)
+            CheckboxListTile(
+              value: snapshot.hasService(service),
+              onChanged: _isDraft
+                  ? (v) => _setService(service, v ?? false)
                   : null,
-            ),
-          ] else
-            const Text(
-              'El inmueble no tiene este servicio.',
-              style: TextStyle(fontSize: 13, color: AppColors.textColor2),
+              secondary: Icon(
+                _serviceIcon(service),
+                color: AppColors.primaryColor,
+              ),
+              title: Text(service.label),
+              dense: true,
             ),
         ],
       ),
@@ -784,31 +654,11 @@ class _InspectionAreaScreenState extends State<InspectionAreaScreen>
     );
   }
 
-  static IconData _meterIcon(InspectionMeterService service) =>
-      switch (service) {
-        InspectionMeterService.energy => Icons.bolt_outlined,
-        InspectionMeterService.water => Icons.water_drop_outlined,
-        InspectionMeterService.gas => Icons.local_fire_department_outlined,
-      };
-}
-
-/// Lectura como la escribe el asesor: con coma o punto decimal. Vacía =
-/// sin lectura.
-({double? value, bool valid}) parseMeterReading(String text) {
-  final normalized = text.trim().replaceAll(',', '.');
-  if (normalized.isEmpty) return (value: null, valid: true);
-  final value = double.tryParse(normalized);
-  if (value == null || !InspectionLimits.isValidReading(value)) {
-    return (value: null, valid: false);
-  }
-  return (value: value, valid: true);
-}
-
-/// Lectura guardada como texto editable, sin ".0" de sobra.
-String formatMeterReading(double? reading) {
-  if (reading == null) return '';
-  if (reading == reading.roundToDouble()) return reading.toInt().toString();
-  return reading.toString();
+  static IconData _serviceIcon(InspectionService service) => switch (service) {
+    InspectionService.water => Icons.water_drop_outlined,
+    InspectionService.energy => Icons.bolt_outlined,
+    InspectionService.gas => Icons.local_fire_department_outlined,
+  };
 }
 
 class _SectionTitle extends StatelessWidget {

@@ -146,7 +146,7 @@ class InspectionAreaType {
 class InspectionAreaCatalog {
   InspectionAreaCatalog._();
 
-  /// Entrada, llaves y contadores. Va primero en todo inventario y no se
+  /// Entrada, llaves y servicios. Va primero en todo inventario y no se
   /// agrega otra. Sus fotos se etiquetan `foto_N`.
   static const general = InspectionAreaType(
     slug: 'general',

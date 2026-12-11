@@ -23,7 +23,6 @@ class InspectionSnapshot {
     required this.report,
     required this.areas,
     required this.items,
-    required this.meters,
     required this.photos,
   });
 
@@ -34,9 +33,6 @@ class InspectionSnapshot {
 
   /// Por sección y posición.
   final List<InspectionItem> items;
-
-  /// En el orden de [InspectionMeterService].
-  final List<InspectionMeter> meters;
 
   /// Por sección y posición, con su etiqueta.
   final List<InspectionPhoto> photos;
@@ -60,12 +56,11 @@ class InspectionSnapshot {
       if (photo.area.id == areaId) photo,
   ];
 
-  /// Fotos libres de la sección: sin elemento, contador ni toma.
+  /// Fotos libres de la sección: sin elemento ni toma.
   List<InspectionPhoto> freePhotosOf(String areaId) => [
     for (final photo in photos)
       if (photo.area.id == areaId &&
           photo.media.itemId == null &&
-          photo.media.meterId == null &&
           photo.media.shotSlot == null)
         photo,
   ];
@@ -73,11 +68,6 @@ class InspectionSnapshot {
   List<InspectionPhoto> photosOfItem(String itemId) => [
     for (final photo in photos)
       if (photo.media.itemId == itemId) photo,
-  ];
-
-  List<InspectionPhoto> photosOfMeter(String meterId) => [
-    for (final photo in photos)
-      if (photo.media.meterId == meterId) photo,
   ];
 
   InspectionPhoto? shotPhoto(String areaId, InspectionShotSlot slot) {
@@ -89,17 +79,16 @@ class InspectionSnapshot {
     return null;
   }
 
-  InspectionMeter? meterFor(InspectionMeterService service) {
-    for (final meter in meters) {
-      if (meter.service == service.value) return meter;
-    }
-    return null;
-  }
-
   int? accessCount(InspectionAccessField field) => switch (field) {
     InspectionAccessField.keys => report.keysCount,
     InspectionAccessField.remotes => report.remotesCount,
     InspectionAccessField.cards => report.cardsCount,
+  };
+
+  bool hasService(InspectionService service) => switch (service) {
+    InspectionService.water => report.hasWater,
+    InspectionService.energy => report.hasEnergy,
+    InspectionService.gas => report.hasGas,
   };
 
   InspectionValidation validate() => InspectionValidation.of(this);
@@ -122,8 +111,6 @@ enum InspectionIssueKind {
   /// Regular o Malo sin foto ligada.
   itemPhotoMissing,
   accessCountMissing,
-  meterReadingMissing,
-  meterPhotoMissing,
 }
 
 /// Algo que falta, con dónde está: [areaId] null es el encabezado del
@@ -133,7 +120,6 @@ class InspectionIssue {
     this.kind, {
     this.areaId,
     this.itemId,
-    this.meterService,
     this.shotSlot,
     this.accessField,
   });
@@ -141,7 +127,6 @@ class InspectionIssue {
   final InspectionIssueKind kind;
   final String? areaId;
   final String? itemId;
-  final InspectionMeterService? meterService;
   final InspectionShotSlot? shotSlot;
   final InspectionAccessField? accessField;
 
@@ -150,7 +135,6 @@ class InspectionIssue {
       'InspectionIssue(${kind.name}'
       '${areaId == null ? '' : ', area: $areaId'}'
       '${itemId == null ? '' : ', item: $itemId'}'
-      '${meterService == null ? '' : ', meter: ${meterService!.value}'}'
       '${shotSlot == null ? '' : ', slot: ${shotSlot!.value}'}'
       '${accessField == null ? '' : ', access: ${accessField!.value}'})';
 }
@@ -263,13 +247,12 @@ class InspectionValidation {
         }
       }
 
-      // Si ya falta una foto concreta (toma, elemento o contador), pedir
+      // Si ya falta una foto concreta (toma o elemento), pedir
       // "una foto" en la sección sobra.
       final asksForPhoto = areaIssues.any(
         (i) =>
             i.kind == InspectionIssueKind.shotMissing ||
-            i.kind == InspectionIssueKind.itemPhotoMissing ||
-            i.kind == InspectionIssueKind.meterPhotoMissing,
+            i.kind == InspectionIssueKind.itemPhotoMissing,
       );
       if (area.isRequired &&
           !asksForPhoto &&
@@ -310,34 +293,7 @@ class InspectionValidation {
           areaId: areaId,
           accessField: field,
         ),
-    for (final service in InspectionMeterService.values)
-      ..._meterIssues(snapshot, areaId, service),
   ];
-
-  static List<InspectionIssue> _meterIssues(
-    InspectionSnapshot snapshot,
-    String areaId,
-    InspectionMeterService service,
-  ) {
-    final meter = snapshot.meterFor(service);
-    if (meter != null && meter.notPresent && service.canBeAbsent) {
-      return const [];
-    }
-    return [
-      if (meter?.reading == null)
-        InspectionIssue(
-          InspectionIssueKind.meterReadingMissing,
-          areaId: areaId,
-          meterService: service,
-        ),
-      if (meter == null || snapshot.photosOfMeter(meter.id).isEmpty)
-        InspectionIssue(
-          InspectionIssueKind.meterPhotoMissing,
-          areaId: areaId,
-          meterService: service,
-        ),
-    ];
-  }
 
   final InspectionSnapshot snapshot;
 
@@ -432,14 +388,6 @@ class InspectionValidation {
           i.accessField!.label.toLowerCase(),
     ];
     if (access.isNotEmpty) parts.add('sin contar: ${access.join(', ')}');
-    for (final i in areaIssues) {
-      final service = i.meterService?.label.toLowerCase();
-      if (i.kind == InspectionIssueKind.meterReadingMissing) {
-        parts.add('falta la lectura de $service');
-      } else if (i.kind == InspectionIssueKind.meterPhotoMissing) {
-        parts.add('falta la foto del contador de $service');
-      }
-    }
     if (count(InspectionIssueKind.requiredAreaEmpty) > 0) {
       parts.add('falta al menos una foto');
     }

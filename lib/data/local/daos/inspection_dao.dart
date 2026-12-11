@@ -76,20 +76,17 @@ class NewInspectionPhoto {
     this.mime = InspectionMediaSpec.mime,
     this.areaId,
     this.itemId,
-    this.meterId,
     this.shotSlot,
   });
 
   final String id;
   final String reportId;
 
-  /// Null: la sección del elemento, General si es de un contador, o la
-  /// primera del inventario.
+  /// Null: la sección del elemento o la primera del inventario.
   final String? areaId;
 
-  /// A lo sumo uno de [itemId], [meterId] y [shotSlot].
+  /// A lo sumo uno de [itemId] y [shotSlot].
   final String? itemId;
-  final String? meterId;
   final InspectionShotSlot? shotSlot;
   final String localPath;
   final String mime;
@@ -111,7 +108,6 @@ class NewInspectionPhoto {
     InspectionReports,
     InspectionAreas,
     InspectionItems,
-    InspectionMeters,
     InspectionMediaItems,
   ],
 )
@@ -270,16 +266,6 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
           .map((row) => row.readTable(inspectionItems))
           .get();
 
-  /// Contadores en el orden de [InspectionMeterService].
-  Future<List<InspectionMeter>> getMeters(String reportId) async {
-    final meters = await (select(
-      inspectionMeters,
-    )..where((m) => m.reportId.equals(reportId))).get();
-    int order(InspectionMeter m) =>
-        InspectionMeterService.fromValue(m.service)?.index ?? 99;
-    return meters..sort((a, b) => order(a).compareTo(order(b)));
-  }
-
   /// Todo el inventario, leído en una transacción. Null si no existe.
   Future<InspectionSnapshot?> getSnapshot(String reportId) =>
       transaction(() async {
@@ -289,7 +275,6 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
           report: report,
           areas: await getAreas(reportId),
           items: await getItems(reportId),
-          meters: await getMeters(reportId),
           photos: await getPhotos(reportId),
         );
       });
@@ -301,7 +286,6 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
       inspectionReports,
       inspectionAreas,
       inspectionItems,
-      inspectionMeters,
       inspectionMediaItems,
     },
   ).watch().asyncMap((_) => getSnapshot(reportId));
@@ -311,8 +295,8 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
   // ---------------------------------------------------------------------------
 
   /// Crea un borrador con las secciones obligatorias (General, Cocina, Baño,
-  /// Sala), sus elementos del checklist sin estado y los tres contadores, en
-  /// una sola transacción. Retorna el id del inventario.
+  /// Sala) y sus elementos del checklist sin estado, en una sola
+  /// transacción. Retorna el id del inventario.
   Future<String> createReport({
     required int advisorId,
     required InspectionReportType reportType,
@@ -355,14 +339,12 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
         );
         await _insertItems(reportId, areaId, sections[i].slug, now);
       }
-      await _insertMeters(reportId, const {}, now);
       return reportId;
     });
   }
 
   /// Completa un borrador con lo que le falte del checklist actual: la
-  /// sección General (primera), los elementos de cada sección y los
-  /// contadores. No cambia lo que ya existe; no hace nada si el inventario
+  /// sección General (primera) y los elementos de cada sección. No cambia lo que ya existe; no hace nada si el inventario
   /// no es borrador. Se llama al abrir el editor.
   Future<void> ensureChecklist(String reportId) => transaction(() async {
     final report = await getReport(reportId);
@@ -398,9 +380,6 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
         skip: existing[area.id] ?? const {},
       );
     }
-    await _insertMeters(reportId, {
-      for (final m in await getMeters(reportId)) m.service,
-    }, now);
     if (report.checklistVersion < kChecklistVersion) {
       await (update(
         inspectionReports,
@@ -429,25 +408,6 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
           areaId: areaId,
           itemSlug: catalog[i].slug,
           position: i + 1,
-          createdAt: now,
-          updatedAt: now,
-        ),
-      );
-    }
-  }
-
-  Future<void> _insertMeters(
-    String reportId,
-    Set<String> skip,
-    DateTime now,
-  ) async {
-    for (final service in InspectionMeterService.values) {
-      if (skip.contains(service.value)) continue;
-      await into(inspectionMeters).insert(
-        InspectionMetersCompanion.insert(
-          id: _newId(),
-          reportId: reportId,
-          service: service.value,
           createdAt: now,
           updatedAt: now,
         ),
@@ -493,6 +453,20 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
       InspectionAccessField.cards => InspectionReportsCompanion(
         cardsCount: value,
       ),
+    });
+  }
+
+  /// Check de un servicio del inmueble (General).
+  Future<void> setService(
+    String reportId,
+    InspectionService service,
+    bool present,
+  ) {
+    final value = Value(present);
+    return _updateDraft(reportId, switch (service) {
+      InspectionService.water => InspectionReportsCompanion(hasWater: value),
+      InspectionService.energy => InspectionReportsCompanion(hasEnergy: value),
+      InspectionService.gas => InspectionReportsCompanion(hasGas: value),
     });
   }
 
@@ -776,87 +750,22 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
     await _touchReport(item.reportId, now);
   });
 
-  /// Sin espacios a los lados; vacío = null.
-  Future<void> updateMeterNumber(String meterId, String? meterNumber) {
-    final value = meterNumber?.trim();
-    return _updateMeterDraft(
-      meterId,
-      InspectionMetersCompanion(
-        meterNumber: Value(value == null || value.isEmpty ? null : value),
-      ),
-    );
-  }
-
-  /// [reading] null = sin lectura. Debe cumplir
-  /// [InspectionLimits.isValidReading].
-  Future<void> updateMeterReading(String meterId, double? reading) {
-    if (reading != null && !InspectionLimits.isValidReading(reading)) {
-      throw ArgumentError.value(reading, 'reading', 'is not a valid reading');
-    }
-    return _updateMeterDraft(
-      meterId,
-      InspectionMetersCompanion(reading: Value(reading)),
-    );
-  }
-
-  /// "No tiene" (solo gas). Al marcarlo se borra la lectura; las fotos
-  /// ligadas quedan y se pueden borrar aparte.
-  Future<void> setMeterNotPresent(String meterId, bool notPresent) =>
-      _updateMeterDraft(
-        meterId,
-        InspectionMetersCompanion(
-          notPresent: Value(notPresent),
-          reading: notPresent ? const Value(null) : const Value.absent(),
-        ),
-        check: (meter) {
-          final service = InspectionMeterService.fromValue(meter.service);
-          if (notPresent && !(service?.canBeAbsent ?? false)) {
-            throw ArgumentError.value(
-              meter.service,
-              'service',
-              'cannot be marked as not present',
-            );
-          }
-        },
-      );
-
-  Future<void> _updateMeterDraft(
-    String meterId,
-    InspectionMetersCompanion changes, {
-    void Function(InspectionMeter meter)? check,
-  }) => transaction(() async {
-    final meter = await _requireMeter(meterId);
-    check?.call(meter);
-    await _requireDraft(meter.reportId);
-    final now = _now();
-    await (update(inspectionMeters)..where((m) => m.id.equals(meterId))).write(
-      changes.copyWith(updatedAt: Value(now)),
-    );
-    await _touchReport(meter.reportId, now);
-  });
-
   // ---------------------------------------------------------------------------
   // Fotos
   // ---------------------------------------------------------------------------
 
   /// Inserta la foto al final de su sección (`position` = máximo + 1),
-  /// ligada a lo sumo a un elemento, un contador o una toma guiada.
+  /// ligada a lo sumo a un elemento o una toma guiada.
   ///
-  /// La foto de un elemento va en la sección del elemento y la de un
-  /// contador en General. Si el elemento, el contador o la sección ya no
-  /// existen lanza [InspectionError.notFound]; si la toma ya tiene foto,
+  /// La foto de un elemento va en la sección del elemento. Si el elemento o
+  /// la sección ya no existen lanza [InspectionError.notFound]; si la toma ya tiene foto,
   /// [InspectionError.shotTaken].
   Future<void> insertPhoto(
     NewInspectionPhoto photo, {
     int maxPhotos = InspectionConstants.maxPhotosPerReport,
   }) {
-    final links = [
-      photo.itemId,
-      photo.meterId,
-      photo.shotSlot,
-    ].where((l) => l != null).length;
-    if (links > 1) {
-      throw ArgumentError('A photo links to one item, meter or shot at most');
+    if (photo.itemId != null && photo.shotSlot != null) {
+      throw ArgumentError('A photo links to one item or shot at most');
     }
     return transaction(() async {
       await _requireDraft(photo.reportId);
@@ -892,22 +801,6 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
         throw const InspectionException(InspectionError.notFound);
       }
       areaId = item.areaId;
-    } else if (photo.meterId != null) {
-      final meter = await _requireMeter(photo.meterId!);
-      final general = (await getAreas(
-        photo.reportId,
-      )).where((a) => a.areaType == InspectionAreaCatalog.general.slug);
-      if (meter.reportId != photo.reportId || general.isEmpty) {
-        throw const InspectionException(InspectionError.notFound);
-      }
-      if (areaId != null && areaId != general.first.id) {
-        throw ArgumentError.value(
-          areaId,
-          'areaId',
-          'meter photos go to general',
-        );
-      }
-      areaId = general.first.id;
     }
     if (areaId == null) {
       final areas = await getAreas(photo.reportId);
@@ -943,7 +836,6 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
         tzOffsetMinutes: photo.tzOffsetMinutes,
         uploadStatus: const Value(InspectionUploadStatus.local),
         itemId: Value(photo.itemId),
-        meterId: Value(photo.meterId),
         shotSlot: Value(photo.shotSlot?.value),
         createdAt: now,
         updatedAt: now,
@@ -1042,16 +934,6 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
       throw const InspectionException(InspectionError.notFound);
     }
     return item;
-  }
-
-  Future<InspectionMeter> _requireMeter(String meterId) async {
-    final meter = await (select(
-      inspectionMeters,
-    )..where((m) => m.id.equals(meterId))).getSingleOrNull();
-    if (meter == null) {
-      throw const InspectionException(InspectionError.notFound);
-    }
-    return meter;
   }
 
   Future<InspectionArea> _requireArea(String areaId) async {

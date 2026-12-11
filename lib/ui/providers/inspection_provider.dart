@@ -262,16 +262,12 @@ class InspectionProvider extends ChangeNotifier {
   /// "Todo en buen estado". Retorna cuántos elementos marcó.
   Future<int> markAllGood(String areaId) => _dao.markAllGood(areaId);
 
-  Future<void> saveMeterNumber(String meterId, String text) =>
-      _ignoreIfLocked(() => _dao.updateMeterNumber(meterId, text));
-
-  /// Lanza [ArgumentError] si la lectura no es válida
-  /// ([InspectionLimits.isValidReading]).
-  Future<void> saveMeterReading(String meterId, double? reading) =>
-      _ignoreIfLocked(() => _dao.updateMeterReading(meterId, reading));
-
-  Future<void> setMeterNotPresent(String meterId, bool notPresent) =>
-      _ignoreIfLocked(() => _dao.setMeterNotPresent(meterId, notPresent));
+  /// Check de un servicio del inmueble (General).
+  Future<void> setService(
+    String reportId,
+    InspectionService service,
+    bool present,
+  ) => _ignoreIfLocked(() => _dao.setService(reportId, service, present));
 
   /// Saca de la cola sus fotos, borra la sección y sus fotos, y luego sus
   /// archivos. Lanza [InspectionException] si la sección es obligatoria.
@@ -306,10 +302,6 @@ class InspectionProvider extends ChangeNotifier {
   /// Fotos del elemento que faltan por guardar.
   int pendingCountForItem(String itemId) =>
       _queue.where((shot) => shot.link?.itemId == itemId).length;
-
-  /// Fotos del contador que faltan por guardar.
-  int pendingCountForMeter(String meterId) =>
-      _queue.where((shot) => shot.link?.meterId == meterId).length;
 
   /// La toma guiada tiene una foto en cola.
   bool isShotPending(String areaId, InspectionShotSlot slot) => _queue.any(
@@ -464,7 +456,6 @@ class InspectionProvider extends ChangeNotifier {
         reportId: shot.reportId,
         areaId: shot.areaId,
         itemId: linked ? shot.link?.itemId : null,
-        meterId: linked ? shot.link?.meterId : null,
         shotSlot: linked ? shot.link?.shotSlot : null,
         localPath: processed.relativePath,
         width: processed.width,

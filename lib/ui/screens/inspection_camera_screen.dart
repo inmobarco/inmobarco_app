@@ -75,7 +75,6 @@ class _InspectionCameraScreenState extends State<InspectionCameraScreen>
     if (photo.area.id != widget.areaId) return false;
     if (link == null) return true;
     return photo.media.itemId == link.itemId &&
-        photo.media.meterId == link.meterId &&
         photo.media.shotSlot == link.shotSlot?.value;
   }
 
@@ -277,7 +276,6 @@ class _InspectionCameraScreenState extends State<InspectionCameraScreen>
     final link = widget.link;
     if (link == null) return p.pendingCountForArea(widget.areaId);
     if (link.itemId != null) return p.pendingCountForItem(link.itemId!);
-    if (link.meterId != null) return p.pendingCountForMeter(link.meterId!);
     return p.isShotPending(widget.areaId, link.shotSlot!) ? 1 : 0;
   }
 

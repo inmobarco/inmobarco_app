@@ -9,14 +9,12 @@ NewInspectionPhoto testPhoto(
   String id, {
   String? areaId,
   String? itemId,
-  String? meterId,
   InspectionShotSlot? shotSlot,
 }) => NewInspectionPhoto(
   id: id,
   reportId: reportId,
   areaId: areaId,
   itemId: itemId,
-  meterId: meterId,
   shotSlot: shotSlot,
   localPath: 'inspections/$reportId/$id.jpg',
   width: 2048,
@@ -28,24 +26,15 @@ NewInspectionPhoto testPhoto(
 );
 
 /// Deja un borrador listo para finalizar: todos los elementos en Bueno,
-/// accesos en 0, lecturas de energía y agua con su foto, gas "No tiene" y las
-/// tomas guiadas de cada sección. Retorna los ids de las fotos agregadas.
+/// accesos en 0, agua y energía marcadas, las tomas guiadas de cada sección y
+/// una foto en las obligatorias sin tomas (General). Retorna los ids de las
+/// fotos agregadas.
 Future<List<String>> fillChecklist(InspectionDao dao, String reportId) async {
   final added = <String>[];
-  Future<void> add({
-    String? areaId,
-    String? meterId,
-    InspectionShotSlot? shotSlot,
-  }) async {
+  Future<void> add({String? areaId, InspectionShotSlot? shotSlot}) async {
     final id = 'fill${++_fillSeq}';
     await dao.insertPhoto(
-      testPhoto(
-        reportId,
-        id,
-        areaId: areaId,
-        meterId: meterId,
-        shotSlot: shotSlot,
-      ),
+      testPhoto(reportId, id, areaId: areaId, shotSlot: shotSlot),
     );
     added.add(id);
   }
@@ -53,24 +42,22 @@ Future<List<String>> fillChecklist(InspectionDao dao, String reportId) async {
   final snapshot = (await dao.getSnapshot(reportId))!;
   for (final area in snapshot.areas) {
     await dao.markAllGood(area.id);
-    for (final slot in InspectionChecklist.shotSlotsFor(area.areaType)) {
+    final slots = InspectionChecklist.shotSlotsFor(area.areaType);
+    for (final slot in slots) {
       if (snapshot.shotPhoto(area.id, slot) == null) {
         await add(areaId: area.id, shotSlot: slot);
       }
+    }
+    if (slots.isEmpty &&
+        area.isRequired &&
+        snapshot.photosOf(area.id).isEmpty) {
+      await add(areaId: area.id);
     }
   }
   for (final field in InspectionAccessField.values) {
     await dao.updateAccessCount(reportId, field, 0);
   }
-  for (final meter in snapshot.meters) {
-    if (meter.service == InspectionMeterService.gas.value) {
-      await dao.setMeterNotPresent(meter.id, true);
-      continue;
-    }
-    await dao.updateMeterReading(meter.id, 1234.5);
-    if (snapshot.photosOfMeter(meter.id).isEmpty) {
-      await add(meterId: meter.id);
-    }
-  }
+  await dao.setService(reportId, InspectionService.water, true);
+  await dao.setService(reportId, InspectionService.energy, true);
   return added;
 }

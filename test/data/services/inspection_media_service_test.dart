@@ -232,7 +232,6 @@ void main() {
     test('the link round-trips in the file name', () {
       for (final link in const [
         InspectionPhotoLink.item('3c1d-uuid'),
-        InspectionPhotoLink.meter('9a2b-uuid'),
         InspectionPhotoLink.shot(InspectionShotSlot.panoDoor),
       ]) {
         final name = PendingShot.fileNameFor(
@@ -248,6 +247,10 @@ void main() {
       }
       // Sin vínculo: foto libre, como las de antes.
       expect(PendingShot.parse('/x/m__a__1__0.jpg', 'r1')!.link, isNull);
+      // Los contadores ya no existen: su foto pendiente queda libre.
+      final meter = PendingShot.parse('/x/m__a__1__0__meter-9a2b.jpg', 'r1')!;
+      expect(meter.link, isNull);
+      expect(meter.areaId, 'a');
     });
 
     test('rejects names that are not pending shots', () {

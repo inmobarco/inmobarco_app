@@ -1,5 +1,5 @@
 /// Checklist por sección del inventario (etapa 2.5): elementos con estado,
-/// tomas guiadas y contadores.
+/// tomas guiadas y servicios del inmueble.
 ///
 /// Los slugs viajan al servidor (`inspection.report_item`): nunca se
 /// renombran ni se reutilizan. Para retirar o agregar elementos se sube
@@ -76,27 +76,18 @@ enum InspectionShotSlot {
   }
 }
 
-/// Servicio de un contador (`inspection_meters.service`), en el orden de
-/// pantalla.
-enum InspectionMeterService {
-  energy('energy', 'Energía'),
-  water('water', 'Agua'),
-  gas('gas', 'Gas');
+/// Servicio público con el que cuenta el inmueble: un check por servicio en
+/// la sección General, en el orden de pantalla.
+enum InspectionService {
+  water('has_water', 'Agua'),
+  energy('has_energy', 'Energía'),
+  gas('has_gas', 'Gas');
 
-  const InspectionMeterService(this.value, this.label);
+  const InspectionService(this.value, this.label);
 
+  /// Nombre de la columna y del campo de la API.
   final String value;
   final String label;
-
-  /// Solo el gas puede marcarse "No tiene".
-  bool get canBeAbsent => this == gas;
-
-  static InspectionMeterService? fromValue(String? value) {
-    for (final s in values) {
-      if (s.value == value) return s;
-    }
-    return null;
-  }
 }
 
 /// Conteo de accesos entregados, en `inspection_reports`.
@@ -257,10 +248,6 @@ class InspectionLimits {
   /// Llaves, controles y tarjetas: de 0 a 99.
   static const int maxAccessCount = 99;
 
-  /// Lectura de un contador: 0 o más, hasta 9 dígitos enteros y 3 decimales.
-  static const int maxReadingIntegerDigits = 9;
-  static const int maxReadingDecimals = 3;
-
   static const int propertyLabelMax = 300;
   static const int unitLabelMax = 100;
   static const int contractNumberMax = 50;
@@ -270,13 +257,4 @@ class InspectionLimits {
   static const int areaNotesMax = 2000;
   static const int itemNotesMax = 2000;
   static const int captionMax = 1000;
-  static const int meterNumberMax = 50;
-
-  /// Lectura válida para la API.
-  static bool isValidReading(double value) {
-    if (value.isNaN || value.isInfinite || value < 0) return false;
-    if (value >= 1e9) return false;
-    final scaled = value * 1000;
-    return (scaled - scaled.roundToDouble()).abs() < 1e-6;
-  }
 }

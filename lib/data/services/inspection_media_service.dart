@@ -110,7 +110,7 @@ class PendingShot {
     final offset = int.tryParse(parts[3]);
     if (micros == null || offset == null) return null;
     InspectionPhotoLink? link;
-    if (parts.length == 5) {
+    if (parts.length == 5 && !InspectionPhotoLink.isRetired(parts[4])) {
       link = InspectionPhotoLink.decode(parts[4]);
       if (link == null) return null;
     }

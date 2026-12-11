@@ -1,8 +1,12 @@
 Escrito para: quien conecta la sincronización de la app móvil (etapa 4). Se basa en el código actual de `main.py`, con el checklist de la etapa 2.5.
 
 > Guardado el 2026-12-11 como referencia para la etapa 4 (sincronización). La
-> app todavía no se conecta a estos endpoints; el esquema de Drift v2 ya tiene
+> app todavía no se conecta a estos endpoints; el esquema de Drift v3 ya tiene
 > los campos que pide el `PUT`. Ver "Notas para la app" al final.
+>
+> **Pendiente en la API (2026-12-11):** los contadores (`meters`, `meter_id`)
+> se cambiaron por `has_water`, `has_energy` y `has_gas`. Este documento ya
+> describe el contrato nuevo; ver "Cambio: servicios en vez de contadores".
 
 # API de inventarios para la app móvil
 
@@ -81,7 +85,7 @@ Envía el inventario completo, sin archivos. Crea el inventario la primera vez y
 | `checklist_version` | entero | no (0) | 0 = sin checklist (etapas 1 y 2) |
 | `keys_count`, `remotes_count`, `cards_count` | entero o null | no | De 0 a 99 |
 | `access_notes` | texto | no (`""`) | 2000 o menos |
-| `meters` | lista | no (`[]`) | Contadores |
+| `has_water`, `has_energy`, `has_gas` | booleano | no (false) | El inmueble cuenta con el servicio |
 
 Los textos opcionales que llegan vacíos o solo con espacios se guardan como `null`.
 
@@ -108,16 +112,6 @@ Los textos opcionales que llegan vacíos o solo con espacios se guardan como `nu
 | `condition` | texto | **sí** | `good`, `fair`, `poor` o `na` |
 | `notes` | texto | no (`""`) | 2000 o menos; **en `fair` o `poor`, 5 caracteres o más** sin contar espacios a los lados |
 
-**Contador (`meters[]`)**
-
-| Campo | Tipo | Obligatorio | Reglas |
-|---|---|---|---|
-| `id` | UUID | **sí** | |
-| `service` | texto | **sí** | `energy`, `water` o `gas`; no se repite |
-| `meter_number` | texto o null | no | 50 o menos |
-| `reading` | número o null | depende | 0 o más, hasta 3 decimales y 9 dígitos enteros. **Obligatoria si `not_present` es false** |
-| `not_present` | booleano | no (false) | Solo puede ser true en `gas` |
-
 **Foto (`media[]`)**
 
 | Campo | Tipo | Obligatorio | Reglas |
@@ -136,10 +130,9 @@ Los textos opcionales que llegan vacíos o solo con espacios se guardan como `nu
 | `tz_offset_minutes` | entero | **sí** | De −840 a 840 |
 | `latitude`, `longitude`, `accuracy_m` | número o null | no | Rangos válidos; precisión 0 o más |
 | `item_id` | UUID o null | no | Un elemento de **la misma sección** de la foto |
-| `meter_id` | UUID o null | no | Un contador que venga en `meters` |
 | `shot_slot` | texto o null | no | `pano_door` o `pano_opposite`; no se repite en la sección |
 
-Además, ningún `id` se repite entre secciones, elementos, contadores y fotos, y cada foto se liga **como máximo a uno** de `item_id`, `meter_id` o `shot_slot`.
+Además, ningún `id` se repite entre secciones, elementos y fotos, y cada foto se liga **como máximo a uno** de `item_id` o `shot_slot`.
 
 ### Ejemplo
 
@@ -157,6 +150,7 @@ Además, ningún `id` se repite entre secciones, elementos, contadores y fotos, 
   "checklist_version": 1,
   "keys_count": 3, "remotes_count": 1, "cards_count": 0,
   "access_notes": "2 llaves de puerta, 1 de buzón",
+  "has_water": true, "has_energy": true, "has_gas": false,
   "areas": [
     {"id": "a1…", "area_type": "general", "instance_number": 1, "display_name": "General",
      "position": 0, "is_required": true, "notes": "",
@@ -165,11 +159,6 @@ Además, ningún `id` se repite entre secciones, elementos, contadores y fotos, 
      "position": 1, "is_required": true, "notes": "",
      "items": [{"id": "i2…", "item_slug": "meson", "position": 2, "condition": "poor",
                 "notes": "Mesón rayado cerca al lavaplatos"}]}
-  ],
-  "meters": [
-    {"id": "m1…", "service": "energy", "meter_number": "123456", "reading": 12345.5, "not_present": false},
-    {"id": "m2…", "service": "water", "meter_number": "A-778", "reading": 812.25, "not_present": false},
-    {"id": "m3…", "service": "gas", "not_present": true}
   ],
   "media": [
     {"id": "f1…", "area_id": "a1…", "kind": "photo", "mime": "image/jpeg",
@@ -182,13 +171,13 @@ Además, ningún `id` se repite entre secciones, elementos, contadores y fotos, 
 }
 ```
 
-Sin los campos del checklist (`checklist_version`, conteos, `access_notes`, `meters`, `items` y los vínculos de las fotos), funciona igual que en las etapas 1 y 2.
+Sin los campos del checklist (`checklist_version`, conteos, `access_notes`, servicios, `items` y los vínculos de las fotos), funciona igual que en las etapas 1 y 2.
 
 ### Qué hace el servidor
 
 - **Primera vez:** crea el inventario con `revision = 1`.
-- **Siguientes:** lo reemplaza y suma 1 a `revision`. Las secciones, elementos, contadores y fotos que no vengan se borran.
-- **Una foto conserva su estado** si no cambian ni su `sha256` ni su `size_bytes`; así no hay que volver a subirla. Si cambia cualquiera de los dos, vuelve a `pending`. Cambiar su vínculo (`item_id`, `meter_id` o `shot_slot`) no la devuelve a `pending`.
+- **Siguientes:** lo reemplaza y suma 1 a `revision`. Las secciones, elementos y fotos que no vengan se borran.
+- **Una foto conserva su estado** si no cambian ni su `sha256` ni su `size_bytes`; así no hay que volver a subirla. Si cambia cualquiera de los dos, vuelve a `pending`. Cambiar su vínculo (`item_id` o `shot_slot`) no la devuelve a `pending`.
 - **Las fotos quitadas** se borran también de R2.
 
 ### Respuesta 200
@@ -312,7 +301,7 @@ Si el inventario ya estaba entregado, responde 200 con los mismos datos, así qu
 | Código | `detail` | Qué hacer |
 |---|---|---|
 | 409 | `{"message": "Faltan fotos por subir", "pending_media_ids": [...]}` | Volver al paso 2 con esas fotos |
-| 400 | `{"message": "El inventario está incompleto", "areas": [...], "items": [...], "meters": [...], "access": [...], "general_missing": false}` | Mostrarle al asesor lo que falta (ver abajo) |
+| 400 | `{"message": "El inventario está incompleto", "areas": [...], "items": [...], "access": [...], "general_missing": false}` | Mostrarle al asesor lo que falta (ver abajo) |
 | 404 | `"Inventario no encontrado"` | |
 | 409 | `"El inventario fue dado de baja"` | Dejar de sincronizar |
 
@@ -322,7 +311,6 @@ Cada campo del 400 lista algo que falta:
 |---|---|---|
 | `areas` | Nombres de secciones obligatorias sin fotos, por ejemplo `["Sala"]` | Siempre |
 | `items` | Elementos `fair` o `poor` sin una foto ligada: `[{"item_id", "area", "item_slug", "condition"}]` | Con `checklist_version >= 1` |
-| `meters` | Contadores que no vienen (`"reason": "missing"`) o presentes sin foto ligada (`"no_photo"`): `[{"service", "reason"}]` | Con `checklist_version >= 1` |
 | `access` | Conteos sin diligenciar: `["keys_count", "remotes_count", "cards_count"]` | Con `checklist_version >= 1` |
 | `general_missing` | `true` si no hay sección `general` | Con `checklist_version >= 1` |
 
@@ -337,6 +325,7 @@ Lo ideal es que la app valide todo esto antes de dejar finalizar el inventario, 
 | `InspectionReports.id` | `{report_id}` en la ruta |
 | `reportType`, `propertyIdWasi`, `propertyReference`, `propertyLabel`, `unitLabel`, `generalNotes` | Mismo nombre en snake_case |
 | `createdAt` / `completedAt` | `device_created_at` / `device_completed_at` |
+| `hasWater`, `hasEnergy`, `hasGas` | `has_water`, `has_energy`, `has_gas` |
 | `advisorId`, `status`, `updatedAt`, `syncedAt` | **No se envían** |
 | `InspectionAreas.*` (menos `reportId`, `createdAt`, `updatedAt`) | `areas[]` en snake_case |
 | `InspectionMedia.*` (menos `reportId`, `localPath`, `uploadStatus`, `remoteKey`, `uploadedAt`, `attempts`, `lastError`, `createdAt`, `updatedAt`) | `media[]` en snake_case |
@@ -371,3 +360,20 @@ Las columnas locales (`uploadStatus`, `attempts`, `lastError`, `syncedAt`) son p
 - **Las longitudes máximas** de los textos (`InspectionLimits` en
   `inspection_checklist.dart`) se aplican en la app para que el `PUT` no
   responda 422.
+
+### Cambio: servicios en vez de contadores (2026-12-11, pendiente en la API)
+
+La sección General ya no pide lectura, número ni foto de los contadores: solo
+un check por servicio (agua, energía, gas). En la API hay que:
+
+1. Quitar `meters` del cuerpo del `PUT` y la tabla de contadores.
+2. Agregar al inventario `has_water`, `has_energy` y `has_gas` (booleanos,
+   `false` por defecto). No son obligatorios para entregar: sin marcar quiere
+   decir que el inmueble no tiene el servicio.
+3. Quitar `meter_id` de las fotos; el vínculo queda en `item_id` o
+   `shot_slot`, a lo sumo uno.
+4. Quitar `meters` del 400 de `submit`.
+
+`checklist_version` sigue en 1: no hay inventarios enviados con contadores.
+Las secciones obligatorias siguen necesitando al menos una foto, así que
+General pide una (antes la cubrían las fotos de los contadores).

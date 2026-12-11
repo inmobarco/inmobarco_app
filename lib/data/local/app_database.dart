@@ -19,7 +19,6 @@ part 'app_database.g.dart';
     InspectionReports,
     InspectionAreas,
     InspectionItems,
-    InspectionMeters,
     InspectionMediaItems,
   ],
   daos: [InspectionDao],
@@ -29,7 +28,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'inmobarco_local'));
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -42,7 +41,7 @@ class AppDatabase extends _$AppDatabase {
       await m.runMigrationSteps(
         from: from,
         to: to,
-        steps: migrationSteps(from1To2: _from1To2),
+        steps: migrationSteps(from1To2: _from1To2, from2To3: _from2To3),
       );
     },
     beforeOpen: (details) async {
@@ -82,5 +81,42 @@ class AppDatabase extends _$AppDatabase {
         ],
       ),
     );
+  }
+
+  /// v3: los contadores (lectura, número y foto) se cambian por un check por
+  /// servicio en el inventario. Un servicio con lectura queda marcado. Las
+  /// fotos de contador quedan como fotos libres de General; si no tenían
+  /// descripción reciben "Contador de …" para no perder qué muestran.
+  static Future<void> _from2To3(Migrator m, Schema3 schema) async {
+    for (final column in [
+      schema.inspectionReports.hasWater,
+      schema.inspectionReports.hasEnergy,
+      schema.inspectionReports.hasGas,
+    ]) {
+      await m.addColumn(schema.inspectionReports, column);
+    }
+    final db = m.database;
+    for (final (column, service) in [
+      ('has_water', 'water'),
+      ('has_energy', 'energy'),
+      ('has_gas', 'gas'),
+    ]) {
+      await db.customStatement(
+        'UPDATE inspection_reports SET $column = EXISTS ('
+        'SELECT 1 FROM inspection_meters m '
+        'WHERE m.report_id = inspection_reports.id '
+        "AND m.service = '$service' AND m.reading IS NOT NULL)",
+      );
+    }
+    await db.customStatement(
+      "UPDATE inspection_media SET caption = 'Contador de ' || ("
+      "SELECT CASE m.service WHEN 'energy' THEN 'energía' "
+      "WHEN 'water' THEN 'agua' ELSE m.service END "
+      'FROM inspection_meters m WHERE m.id = inspection_media.meter_id) '
+      "WHERE meter_id IS NOT NULL AND caption = ''",
+    );
+    // Recrear la tabla quita `meter_id`, su llave foránea y el CHECK viejo.
+    await m.alterTable(TableMigration(schema.inspectionMedia));
+    await m.deleteTable('inspection_meters');
   }
 }

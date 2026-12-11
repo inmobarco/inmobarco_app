@@ -129,13 +129,6 @@ class _InspectionPhotoScreenState extends State<InspectionPhotoScreen>
             : 'Foto de: $name (${condition.label})';
       }
     }
-    if (media.meterId != null) {
-      for (final meter in snapshot.meters) {
-        if (meter.id != media.meterId) continue;
-        final service = InspectionMeterService.fromValue(meter.service);
-        return 'Contador de ${service?.label.toLowerCase() ?? meter.service}';
-      }
-    }
     final slot = InspectionShotSlot.fromValue(media.shotSlot);
     if (slot != null) return 'Toma guiada: ${slot.title}';
     return null;
@@ -154,9 +147,6 @@ class _InspectionPhotoScreenState extends State<InspectionPhotoScreen>
           (InspectionCondition.fromValue(item.first.condition)?.needsEvidence ??
               false);
       return needs && snapshot.photosOfItem(media.itemId!).length == 1;
-    }
-    if (media.meterId != null) {
-      return snapshot.photosOfMeter(media.meterId!).length == 1;
     }
     return false;
   }

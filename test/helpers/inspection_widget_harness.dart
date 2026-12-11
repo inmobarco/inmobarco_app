@@ -56,7 +56,6 @@ class InspectionWidgetHarness {
     WidgetTester tester, {
     String? areaId,
     String? itemId,
-    String? meterId,
     InspectionShotSlot? shotSlot,
   }) => real(tester, () async {
     final id = 'w${++_mediaSeq}';
@@ -66,7 +65,6 @@ class InspectionWidgetHarness {
         id,
         areaId: areaId,
         itemId: itemId,
-        meterId: meterId,
         shotSlot: shotSlot,
       ),
     );

@@ -220,6 +220,49 @@ class $InspectionReportsTable extends InspectionReports
     requiredDuringInsert: false,
     defaultValue: const Constant(''),
   );
+  static const VerificationMeta _hasWaterMeta = const VerificationMeta(
+    'hasWater',
+  );
+  @override
+  late final GeneratedColumn<bool> hasWater = GeneratedColumn<bool>(
+    'has_water',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("has_water" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _hasEnergyMeta = const VerificationMeta(
+    'hasEnergy',
+  );
+  @override
+  late final GeneratedColumn<bool> hasEnergy = GeneratedColumn<bool>(
+    'has_energy',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("has_energy" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _hasGasMeta = const VerificationMeta('hasGas');
+  @override
+  late final GeneratedColumn<bool> hasGas = GeneratedColumn<bool>(
+    'has_gas',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("has_gas" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -241,6 +284,9 @@ class $InspectionReportsTable extends InspectionReports
     remotesCount,
     cardsCount,
     accessNotes,
+    hasWater,
+    hasEnergy,
+    hasGas,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -402,6 +448,24 @@ class $InspectionReportsTable extends InspectionReports
         ),
       );
     }
+    if (data.containsKey('has_water')) {
+      context.handle(
+        _hasWaterMeta,
+        hasWater.isAcceptableOrUnknown(data['has_water']!, _hasWaterMeta),
+      );
+    }
+    if (data.containsKey('has_energy')) {
+      context.handle(
+        _hasEnergyMeta,
+        hasEnergy.isAcceptableOrUnknown(data['has_energy']!, _hasEnergyMeta),
+      );
+    }
+    if (data.containsKey('has_gas')) {
+      context.handle(
+        _hasGasMeta,
+        hasGas.isAcceptableOrUnknown(data['has_gas']!, _hasGasMeta),
+      );
+    }
     return context;
   }
 
@@ -487,6 +551,18 @@ class $InspectionReportsTable extends InspectionReports
         DriftSqlType.string,
         data['${effectivePrefix}access_notes'],
       )!,
+      hasWater: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}has_water'],
+      )!,
+      hasEnergy: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}has_energy'],
+      )!,
+      hasGas: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}has_gas'],
+      )!,
     );
   }
 
@@ -536,6 +612,9 @@ class InspectionReport extends DataClass
   final int? remotesCount;
   final int? cardsCount;
   final String accessNotes;
+  final bool hasWater;
+  final bool hasEnergy;
+  final bool hasGas;
   const InspectionReport({
     required this.id,
     required this.reportType,
@@ -556,6 +635,9 @@ class InspectionReport extends DataClass
     this.remotesCount,
     this.cardsCount,
     required this.accessNotes,
+    required this.hasWater,
+    required this.hasEnergy,
+    required this.hasGas,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -597,6 +679,9 @@ class InspectionReport extends DataClass
       map['cards_count'] = Variable<int>(cardsCount);
     }
     map['access_notes'] = Variable<String>(accessNotes);
+    map['has_water'] = Variable<bool>(hasWater);
+    map['has_energy'] = Variable<bool>(hasEnergy);
+    map['has_gas'] = Variable<bool>(hasGas);
     return map;
   }
 
@@ -639,6 +724,9 @@ class InspectionReport extends DataClass
           ? const Value.absent()
           : Value(cardsCount),
       accessNotes: Value(accessNotes),
+      hasWater: Value(hasWater),
+      hasEnergy: Value(hasEnergy),
+      hasGas: Value(hasGas),
     );
   }
 
@@ -669,6 +757,9 @@ class InspectionReport extends DataClass
       remotesCount: serializer.fromJson<int?>(json['remotesCount']),
       cardsCount: serializer.fromJson<int?>(json['cardsCount']),
       accessNotes: serializer.fromJson<String>(json['accessNotes']),
+      hasWater: serializer.fromJson<bool>(json['hasWater']),
+      hasEnergy: serializer.fromJson<bool>(json['hasEnergy']),
+      hasGas: serializer.fromJson<bool>(json['hasGas']),
     );
   }
   @override
@@ -694,6 +785,9 @@ class InspectionReport extends DataClass
       'remotesCount': serializer.toJson<int?>(remotesCount),
       'cardsCount': serializer.toJson<int?>(cardsCount),
       'accessNotes': serializer.toJson<String>(accessNotes),
+      'hasWater': serializer.toJson<bool>(hasWater),
+      'hasEnergy': serializer.toJson<bool>(hasEnergy),
+      'hasGas': serializer.toJson<bool>(hasGas),
     };
   }
 
@@ -717,6 +811,9 @@ class InspectionReport extends DataClass
     Value<int?> remotesCount = const Value.absent(),
     Value<int?> cardsCount = const Value.absent(),
     String? accessNotes,
+    bool? hasWater,
+    bool? hasEnergy,
+    bool? hasGas,
   }) => InspectionReport(
     id: id ?? this.id,
     reportType: reportType ?? this.reportType,
@@ -743,6 +840,9 @@ class InspectionReport extends DataClass
     remotesCount: remotesCount.present ? remotesCount.value : this.remotesCount,
     cardsCount: cardsCount.present ? cardsCount.value : this.cardsCount,
     accessNotes: accessNotes ?? this.accessNotes,
+    hasWater: hasWater ?? this.hasWater,
+    hasEnergy: hasEnergy ?? this.hasEnergy,
+    hasGas: hasGas ?? this.hasGas,
   );
   InspectionReport copyWithCompanion(InspectionReportsCompanion data) {
     return InspectionReport(
@@ -787,6 +887,9 @@ class InspectionReport extends DataClass
       accessNotes: data.accessNotes.present
           ? data.accessNotes.value
           : this.accessNotes,
+      hasWater: data.hasWater.present ? data.hasWater.value : this.hasWater,
+      hasEnergy: data.hasEnergy.present ? data.hasEnergy.value : this.hasEnergy,
+      hasGas: data.hasGas.present ? data.hasGas.value : this.hasGas,
     );
   }
 
@@ -811,13 +914,16 @@ class InspectionReport extends DataClass
           ..write('keysCount: $keysCount, ')
           ..write('remotesCount: $remotesCount, ')
           ..write('cardsCount: $cardsCount, ')
-          ..write('accessNotes: $accessNotes')
+          ..write('accessNotes: $accessNotes, ')
+          ..write('hasWater: $hasWater, ')
+          ..write('hasEnergy: $hasEnergy, ')
+          ..write('hasGas: $hasGas')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     reportType,
     status,
@@ -837,7 +943,10 @@ class InspectionReport extends DataClass
     remotesCount,
     cardsCount,
     accessNotes,
-  );
+    hasWater,
+    hasEnergy,
+    hasGas,
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -860,7 +969,10 @@ class InspectionReport extends DataClass
           other.keysCount == this.keysCount &&
           other.remotesCount == this.remotesCount &&
           other.cardsCount == this.cardsCount &&
-          other.accessNotes == this.accessNotes);
+          other.accessNotes == this.accessNotes &&
+          other.hasWater == this.hasWater &&
+          other.hasEnergy == this.hasEnergy &&
+          other.hasGas == this.hasGas);
 }
 
 class InspectionReportsCompanion extends UpdateCompanion<InspectionReport> {
@@ -883,6 +995,9 @@ class InspectionReportsCompanion extends UpdateCompanion<InspectionReport> {
   final Value<int?> remotesCount;
   final Value<int?> cardsCount;
   final Value<String> accessNotes;
+  final Value<bool> hasWater;
+  final Value<bool> hasEnergy;
+  final Value<bool> hasGas;
   final Value<int> rowid;
   const InspectionReportsCompanion({
     this.id = const Value.absent(),
@@ -904,6 +1019,9 @@ class InspectionReportsCompanion extends UpdateCompanion<InspectionReport> {
     this.remotesCount = const Value.absent(),
     this.cardsCount = const Value.absent(),
     this.accessNotes = const Value.absent(),
+    this.hasWater = const Value.absent(),
+    this.hasEnergy = const Value.absent(),
+    this.hasGas = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   InspectionReportsCompanion.insert({
@@ -926,6 +1044,9 @@ class InspectionReportsCompanion extends UpdateCompanion<InspectionReport> {
     this.remotesCount = const Value.absent(),
     this.cardsCount = const Value.absent(),
     this.accessNotes = const Value.absent(),
+    this.hasWater = const Value.absent(),
+    this.hasEnergy = const Value.absent(),
+    this.hasGas = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        propertyLabel = Value(propertyLabel),
@@ -952,6 +1073,9 @@ class InspectionReportsCompanion extends UpdateCompanion<InspectionReport> {
     Expression<int>? remotesCount,
     Expression<int>? cardsCount,
     Expression<String>? accessNotes,
+    Expression<bool>? hasWater,
+    Expression<bool>? hasEnergy,
+    Expression<bool>? hasGas,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -974,6 +1098,9 @@ class InspectionReportsCompanion extends UpdateCompanion<InspectionReport> {
       if (remotesCount != null) 'remotes_count': remotesCount,
       if (cardsCount != null) 'cards_count': cardsCount,
       if (accessNotes != null) 'access_notes': accessNotes,
+      if (hasWater != null) 'has_water': hasWater,
+      if (hasEnergy != null) 'has_energy': hasEnergy,
+      if (hasGas != null) 'has_gas': hasGas,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -998,6 +1125,9 @@ class InspectionReportsCompanion extends UpdateCompanion<InspectionReport> {
     Value<int?>? remotesCount,
     Value<int?>? cardsCount,
     Value<String>? accessNotes,
+    Value<bool>? hasWater,
+    Value<bool>? hasEnergy,
+    Value<bool>? hasGas,
     Value<int>? rowid,
   }) {
     return InspectionReportsCompanion(
@@ -1020,6 +1150,9 @@ class InspectionReportsCompanion extends UpdateCompanion<InspectionReport> {
       remotesCount: remotesCount ?? this.remotesCount,
       cardsCount: cardsCount ?? this.cardsCount,
       accessNotes: accessNotes ?? this.accessNotes,
+      hasWater: hasWater ?? this.hasWater,
+      hasEnergy: hasEnergy ?? this.hasEnergy,
+      hasGas: hasGas ?? this.hasGas,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1084,6 +1217,15 @@ class InspectionReportsCompanion extends UpdateCompanion<InspectionReport> {
     if (accessNotes.present) {
       map['access_notes'] = Variable<String>(accessNotes.value);
     }
+    if (hasWater.present) {
+      map['has_water'] = Variable<bool>(hasWater.value);
+    }
+    if (hasEnergy.present) {
+      map['has_energy'] = Variable<bool>(hasEnergy.value);
+    }
+    if (hasGas.present) {
+      map['has_gas'] = Variable<bool>(hasGas.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1112,6 +1254,9 @@ class InspectionReportsCompanion extends UpdateCompanion<InspectionReport> {
           ..write('remotesCount: $remotesCount, ')
           ..write('cardsCount: $cardsCount, ')
           ..write('accessNotes: $accessNotes, ')
+          ..write('hasWater: $hasWater, ')
+          ..write('hasEnergy: $hasEnergy, ')
+          ..write('hasGas: $hasGas, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2311,541 +2456,6 @@ class InspectionItemsCompanion extends UpdateCompanion<InspectionItem> {
   }
 }
 
-class $InspectionMetersTable extends InspectionMeters
-    with TableInfo<$InspectionMetersTable, InspectionMeter> {
-  @override
-  final GeneratedDatabase attachedDatabase;
-  final String? _alias;
-  $InspectionMetersTable(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _idMeta = const VerificationMeta('id');
-  @override
-  late final GeneratedColumn<String> id = GeneratedColumn<String>(
-    'id',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _reportIdMeta = const VerificationMeta(
-    'reportId',
-  );
-  @override
-  late final GeneratedColumn<String> reportId = GeneratedColumn<String>(
-    'report_id',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'REFERENCES inspection_reports (id) ON DELETE CASCADE',
-    ),
-  );
-  static const VerificationMeta _serviceMeta = const VerificationMeta(
-    'service',
-  );
-  @override
-  late final GeneratedColumn<String> service = GeneratedColumn<String>(
-    'service',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _meterNumberMeta = const VerificationMeta(
-    'meterNumber',
-  );
-  @override
-  late final GeneratedColumn<String> meterNumber = GeneratedColumn<String>(
-    'meter_number',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _readingMeta = const VerificationMeta(
-    'reading',
-  );
-  @override
-  late final GeneratedColumn<double> reading = GeneratedColumn<double>(
-    'reading',
-    aliasedName,
-    true,
-    type: DriftSqlType.double,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _notPresentMeta = const VerificationMeta(
-    'notPresent',
-  );
-  @override
-  late final GeneratedColumn<bool> notPresent = GeneratedColumn<bool>(
-    'not_present',
-    aliasedName,
-    false,
-    type: DriftSqlType.bool,
-    requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'CHECK ("not_present" IN (0, 1))',
-    ),
-    defaultValue: const Constant(false),
-  );
-  static const VerificationMeta _createdAtMeta = const VerificationMeta(
-    'createdAt',
-  );
-  @override
-  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
-    'created_at',
-    aliasedName,
-    false,
-    type: DriftSqlType.dateTime,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
-    'updatedAt',
-  );
-  @override
-  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
-    'updated_at',
-    aliasedName,
-    false,
-    type: DriftSqlType.dateTime,
-    requiredDuringInsert: true,
-  );
-  @override
-  List<GeneratedColumn> get $columns => [
-    id,
-    reportId,
-    service,
-    meterNumber,
-    reading,
-    notPresent,
-    createdAt,
-    updatedAt,
-  ];
-  @override
-  String get aliasedName => _alias ?? actualTableName;
-  @override
-  String get actualTableName => $name;
-  static const String $name = 'inspection_meters';
-  @override
-  VerificationContext validateIntegrity(
-    Insertable<InspectionMeter> instance, {
-    bool isInserting = false,
-  }) {
-    final context = VerificationContext();
-    final data = instance.toColumns(true);
-    if (data.containsKey('id')) {
-      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
-    } else if (isInserting) {
-      context.missing(_idMeta);
-    }
-    if (data.containsKey('report_id')) {
-      context.handle(
-        _reportIdMeta,
-        reportId.isAcceptableOrUnknown(data['report_id']!, _reportIdMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_reportIdMeta);
-    }
-    if (data.containsKey('service')) {
-      context.handle(
-        _serviceMeta,
-        service.isAcceptableOrUnknown(data['service']!, _serviceMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_serviceMeta);
-    }
-    if (data.containsKey('meter_number')) {
-      context.handle(
-        _meterNumberMeta,
-        meterNumber.isAcceptableOrUnknown(
-          data['meter_number']!,
-          _meterNumberMeta,
-        ),
-      );
-    }
-    if (data.containsKey('reading')) {
-      context.handle(
-        _readingMeta,
-        reading.isAcceptableOrUnknown(data['reading']!, _readingMeta),
-      );
-    }
-    if (data.containsKey('not_present')) {
-      context.handle(
-        _notPresentMeta,
-        notPresent.isAcceptableOrUnknown(data['not_present']!, _notPresentMeta),
-      );
-    }
-    if (data.containsKey('created_at')) {
-      context.handle(
-        _createdAtMeta,
-        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_createdAtMeta);
-    }
-    if (data.containsKey('updated_at')) {
-      context.handle(
-        _updatedAtMeta,
-        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_updatedAtMeta);
-    }
-    return context;
-  }
-
-  @override
-  Set<GeneratedColumn> get $primaryKey => {id};
-  @override
-  List<Set<GeneratedColumn>> get uniqueKeys => [
-    {reportId, service},
-  ];
-  @override
-  InspectionMeter map(Map<String, dynamic> data, {String? tablePrefix}) {
-    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return InspectionMeter(
-      id: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}id'],
-      )!,
-      reportId: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}report_id'],
-      )!,
-      service: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}service'],
-      )!,
-      meterNumber: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}meter_number'],
-      ),
-      reading: attachedDatabase.typeMapping.read(
-        DriftSqlType.double,
-        data['${effectivePrefix}reading'],
-      ),
-      notPresent: attachedDatabase.typeMapping.read(
-        DriftSqlType.bool,
-        data['${effectivePrefix}not_present'],
-      )!,
-      createdAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.dateTime,
-        data['${effectivePrefix}created_at'],
-      )!,
-      updatedAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.dateTime,
-        data['${effectivePrefix}updated_at'],
-      )!,
-    );
-  }
-
-  @override
-  $InspectionMetersTable createAlias(String alias) {
-    return $InspectionMetersTable(attachedDatabase, alias);
-  }
-}
-
-class InspectionMeter extends DataClass implements Insertable<InspectionMeter> {
-  final String id;
-  final String reportId;
-
-  /// `InspectionMeterService`.
-  final String service;
-  final String? meterNumber;
-
-  /// Obligatoria salvo [notPresent].
-  final double? reading;
-
-  /// "No tiene": solo el gas.
-  final bool notPresent;
-  final DateTime createdAt;
-  final DateTime updatedAt;
-  const InspectionMeter({
-    required this.id,
-    required this.reportId,
-    required this.service,
-    this.meterNumber,
-    this.reading,
-    required this.notPresent,
-    required this.createdAt,
-    required this.updatedAt,
-  });
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    map['id'] = Variable<String>(id);
-    map['report_id'] = Variable<String>(reportId);
-    map['service'] = Variable<String>(service);
-    if (!nullToAbsent || meterNumber != null) {
-      map['meter_number'] = Variable<String>(meterNumber);
-    }
-    if (!nullToAbsent || reading != null) {
-      map['reading'] = Variable<double>(reading);
-    }
-    map['not_present'] = Variable<bool>(notPresent);
-    map['created_at'] = Variable<DateTime>(createdAt);
-    map['updated_at'] = Variable<DateTime>(updatedAt);
-    return map;
-  }
-
-  InspectionMetersCompanion toCompanion(bool nullToAbsent) {
-    return InspectionMetersCompanion(
-      id: Value(id),
-      reportId: Value(reportId),
-      service: Value(service),
-      meterNumber: meterNumber == null && nullToAbsent
-          ? const Value.absent()
-          : Value(meterNumber),
-      reading: reading == null && nullToAbsent
-          ? const Value.absent()
-          : Value(reading),
-      notPresent: Value(notPresent),
-      createdAt: Value(createdAt),
-      updatedAt: Value(updatedAt),
-    );
-  }
-
-  factory InspectionMeter.fromJson(
-    Map<String, dynamic> json, {
-    ValueSerializer? serializer,
-  }) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return InspectionMeter(
-      id: serializer.fromJson<String>(json['id']),
-      reportId: serializer.fromJson<String>(json['reportId']),
-      service: serializer.fromJson<String>(json['service']),
-      meterNumber: serializer.fromJson<String?>(json['meterNumber']),
-      reading: serializer.fromJson<double?>(json['reading']),
-      notPresent: serializer.fromJson<bool>(json['notPresent']),
-      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
-      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
-    );
-  }
-  @override
-  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return <String, dynamic>{
-      'id': serializer.toJson<String>(id),
-      'reportId': serializer.toJson<String>(reportId),
-      'service': serializer.toJson<String>(service),
-      'meterNumber': serializer.toJson<String?>(meterNumber),
-      'reading': serializer.toJson<double?>(reading),
-      'notPresent': serializer.toJson<bool>(notPresent),
-      'createdAt': serializer.toJson<DateTime>(createdAt),
-      'updatedAt': serializer.toJson<DateTime>(updatedAt),
-    };
-  }
-
-  InspectionMeter copyWith({
-    String? id,
-    String? reportId,
-    String? service,
-    Value<String?> meterNumber = const Value.absent(),
-    Value<double?> reading = const Value.absent(),
-    bool? notPresent,
-    DateTime? createdAt,
-    DateTime? updatedAt,
-  }) => InspectionMeter(
-    id: id ?? this.id,
-    reportId: reportId ?? this.reportId,
-    service: service ?? this.service,
-    meterNumber: meterNumber.present ? meterNumber.value : this.meterNumber,
-    reading: reading.present ? reading.value : this.reading,
-    notPresent: notPresent ?? this.notPresent,
-    createdAt: createdAt ?? this.createdAt,
-    updatedAt: updatedAt ?? this.updatedAt,
-  );
-  InspectionMeter copyWithCompanion(InspectionMetersCompanion data) {
-    return InspectionMeter(
-      id: data.id.present ? data.id.value : this.id,
-      reportId: data.reportId.present ? data.reportId.value : this.reportId,
-      service: data.service.present ? data.service.value : this.service,
-      meterNumber: data.meterNumber.present
-          ? data.meterNumber.value
-          : this.meterNumber,
-      reading: data.reading.present ? data.reading.value : this.reading,
-      notPresent: data.notPresent.present
-          ? data.notPresent.value
-          : this.notPresent,
-      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
-      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
-    );
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('InspectionMeter(')
-          ..write('id: $id, ')
-          ..write('reportId: $reportId, ')
-          ..write('service: $service, ')
-          ..write('meterNumber: $meterNumber, ')
-          ..write('reading: $reading, ')
-          ..write('notPresent: $notPresent, ')
-          ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt')
-          ..write(')'))
-        .toString();
-  }
-
-  @override
-  int get hashCode => Object.hash(
-    id,
-    reportId,
-    service,
-    meterNumber,
-    reading,
-    notPresent,
-    createdAt,
-    updatedAt,
-  );
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      (other is InspectionMeter &&
-          other.id == this.id &&
-          other.reportId == this.reportId &&
-          other.service == this.service &&
-          other.meterNumber == this.meterNumber &&
-          other.reading == this.reading &&
-          other.notPresent == this.notPresent &&
-          other.createdAt == this.createdAt &&
-          other.updatedAt == this.updatedAt);
-}
-
-class InspectionMetersCompanion extends UpdateCompanion<InspectionMeter> {
-  final Value<String> id;
-  final Value<String> reportId;
-  final Value<String> service;
-  final Value<String?> meterNumber;
-  final Value<double?> reading;
-  final Value<bool> notPresent;
-  final Value<DateTime> createdAt;
-  final Value<DateTime> updatedAt;
-  final Value<int> rowid;
-  const InspectionMetersCompanion({
-    this.id = const Value.absent(),
-    this.reportId = const Value.absent(),
-    this.service = const Value.absent(),
-    this.meterNumber = const Value.absent(),
-    this.reading = const Value.absent(),
-    this.notPresent = const Value.absent(),
-    this.createdAt = const Value.absent(),
-    this.updatedAt = const Value.absent(),
-    this.rowid = const Value.absent(),
-  });
-  InspectionMetersCompanion.insert({
-    required String id,
-    required String reportId,
-    required String service,
-    this.meterNumber = const Value.absent(),
-    this.reading = const Value.absent(),
-    this.notPresent = const Value.absent(),
-    required DateTime createdAt,
-    required DateTime updatedAt,
-    this.rowid = const Value.absent(),
-  }) : id = Value(id),
-       reportId = Value(reportId),
-       service = Value(service),
-       createdAt = Value(createdAt),
-       updatedAt = Value(updatedAt);
-  static Insertable<InspectionMeter> custom({
-    Expression<String>? id,
-    Expression<String>? reportId,
-    Expression<String>? service,
-    Expression<String>? meterNumber,
-    Expression<double>? reading,
-    Expression<bool>? notPresent,
-    Expression<DateTime>? createdAt,
-    Expression<DateTime>? updatedAt,
-    Expression<int>? rowid,
-  }) {
-    return RawValuesInsertable({
-      if (id != null) 'id': id,
-      if (reportId != null) 'report_id': reportId,
-      if (service != null) 'service': service,
-      if (meterNumber != null) 'meter_number': meterNumber,
-      if (reading != null) 'reading': reading,
-      if (notPresent != null) 'not_present': notPresent,
-      if (createdAt != null) 'created_at': createdAt,
-      if (updatedAt != null) 'updated_at': updatedAt,
-      if (rowid != null) 'rowid': rowid,
-    });
-  }
-
-  InspectionMetersCompanion copyWith({
-    Value<String>? id,
-    Value<String>? reportId,
-    Value<String>? service,
-    Value<String?>? meterNumber,
-    Value<double?>? reading,
-    Value<bool>? notPresent,
-    Value<DateTime>? createdAt,
-    Value<DateTime>? updatedAt,
-    Value<int>? rowid,
-  }) {
-    return InspectionMetersCompanion(
-      id: id ?? this.id,
-      reportId: reportId ?? this.reportId,
-      service: service ?? this.service,
-      meterNumber: meterNumber ?? this.meterNumber,
-      reading: reading ?? this.reading,
-      notPresent: notPresent ?? this.notPresent,
-      createdAt: createdAt ?? this.createdAt,
-      updatedAt: updatedAt ?? this.updatedAt,
-      rowid: rowid ?? this.rowid,
-    );
-  }
-
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    if (id.present) {
-      map['id'] = Variable<String>(id.value);
-    }
-    if (reportId.present) {
-      map['report_id'] = Variable<String>(reportId.value);
-    }
-    if (service.present) {
-      map['service'] = Variable<String>(service.value);
-    }
-    if (meterNumber.present) {
-      map['meter_number'] = Variable<String>(meterNumber.value);
-    }
-    if (reading.present) {
-      map['reading'] = Variable<double>(reading.value);
-    }
-    if (notPresent.present) {
-      map['not_present'] = Variable<bool>(notPresent.value);
-    }
-    if (createdAt.present) {
-      map['created_at'] = Variable<DateTime>(createdAt.value);
-    }
-    if (updatedAt.present) {
-      map['updated_at'] = Variable<DateTime>(updatedAt.value);
-    }
-    if (rowid.present) {
-      map['rowid'] = Variable<int>(rowid.value);
-    }
-    return map;
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('InspectionMetersCompanion(')
-          ..write('id: $id, ')
-          ..write('reportId: $reportId, ')
-          ..write('service: $service, ')
-          ..write('meterNumber: $meterNumber, ')
-          ..write('reading: $reading, ')
-          ..write('notPresent: $notPresent, ')
-          ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt, ')
-          ..write('rowid: $rowid')
-          ..write(')'))
-        .toString();
-  }
-}
-
 class $InspectionMediaItemsTable extends InspectionMediaItems
     with TableInfo<$InspectionMediaItemsTable, InspectionMedia> {
   @override
@@ -3111,20 +2721,6 @@ class $InspectionMediaItemsTable extends InspectionMediaItems
       'REFERENCES inspection_items (id) ON DELETE SET NULL',
     ),
   );
-  static const VerificationMeta _meterIdMeta = const VerificationMeta(
-    'meterId',
-  );
-  @override
-  late final GeneratedColumn<String> meterId = GeneratedColumn<String>(
-    'meter_id',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'REFERENCES inspection_meters (id) ON DELETE SET NULL',
-    ),
-  );
   static const VerificationMeta _shotSlotMeta = const VerificationMeta(
     'shotSlot',
   );
@@ -3184,7 +2780,6 @@ class $InspectionMediaItemsTable extends InspectionMediaItems
     attempts,
     lastError,
     itemId,
-    meterId,
     shotSlot,
     createdAt,
     updatedAt,
@@ -3372,12 +2967,6 @@ class $InspectionMediaItemsTable extends InspectionMediaItems
         itemId.isAcceptableOrUnknown(data['item_id']!, _itemIdMeta),
       );
     }
-    if (data.containsKey('meter_id')) {
-      context.handle(
-        _meterIdMeta,
-        meterId.isAcceptableOrUnknown(data['meter_id']!, _meterIdMeta),
-      );
-    }
     if (data.containsKey('shot_slot')) {
       context.handle(
         _shotSlotMeta,
@@ -3509,10 +3098,6 @@ class $InspectionMediaItemsTable extends InspectionMediaItems
         DriftSqlType.string,
         data['${effectivePrefix}item_id'],
       ),
-      meterId: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}meter_id'],
-      ),
       shotSlot: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}shot_slot'],
@@ -3574,9 +3159,6 @@ class InspectionMedia extends DataClass implements Insertable<InspectionMedia> {
   /// Elemento de la misma sección que la foto respalda (Regular o Malo).
   final String? itemId;
 
-  /// Contador que muestra la foto. La foto va en la sección `general`.
-  final String? meterId;
-
   /// `InspectionShotSlot`: toma guiada de la sección.
   final String? shotSlot;
   final DateTime createdAt;
@@ -3606,7 +3188,6 @@ class InspectionMedia extends DataClass implements Insertable<InspectionMedia> {
     required this.attempts,
     this.lastError,
     this.itemId,
-    this.meterId,
     this.shotSlot,
     required this.createdAt,
     required this.updatedAt,
@@ -3653,9 +3234,6 @@ class InspectionMedia extends DataClass implements Insertable<InspectionMedia> {
     }
     if (!nullToAbsent || itemId != null) {
       map['item_id'] = Variable<String>(itemId);
-    }
-    if (!nullToAbsent || meterId != null) {
-      map['meter_id'] = Variable<String>(meterId);
     }
     if (!nullToAbsent || shotSlot != null) {
       map['shot_slot'] = Variable<String>(shotSlot);
@@ -3707,9 +3285,6 @@ class InspectionMedia extends DataClass implements Insertable<InspectionMedia> {
       itemId: itemId == null && nullToAbsent
           ? const Value.absent()
           : Value(itemId),
-      meterId: meterId == null && nullToAbsent
-          ? const Value.absent()
-          : Value(meterId),
       shotSlot: shotSlot == null && nullToAbsent
           ? const Value.absent()
           : Value(shotSlot),
@@ -3748,7 +3323,6 @@ class InspectionMedia extends DataClass implements Insertable<InspectionMedia> {
       attempts: serializer.fromJson<int>(json['attempts']),
       lastError: serializer.fromJson<String?>(json['lastError']),
       itemId: serializer.fromJson<String?>(json['itemId']),
-      meterId: serializer.fromJson<String?>(json['meterId']),
       shotSlot: serializer.fromJson<String?>(json['shotSlot']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -3782,7 +3356,6 @@ class InspectionMedia extends DataClass implements Insertable<InspectionMedia> {
       'attempts': serializer.toJson<int>(attempts),
       'lastError': serializer.toJson<String?>(lastError),
       'itemId': serializer.toJson<String?>(itemId),
-      'meterId': serializer.toJson<String?>(meterId),
       'shotSlot': serializer.toJson<String?>(shotSlot),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -3814,7 +3387,6 @@ class InspectionMedia extends DataClass implements Insertable<InspectionMedia> {
     int? attempts,
     Value<String?> lastError = const Value.absent(),
     Value<String?> itemId = const Value.absent(),
-    Value<String?> meterId = const Value.absent(),
     Value<String?> shotSlot = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -3843,7 +3415,6 @@ class InspectionMedia extends DataClass implements Insertable<InspectionMedia> {
     attempts: attempts ?? this.attempts,
     lastError: lastError.present ? lastError.value : this.lastError,
     itemId: itemId.present ? itemId.value : this.itemId,
-    meterId: meterId.present ? meterId.value : this.meterId,
     shotSlot: shotSlot.present ? shotSlot.value : this.shotSlot,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -3882,7 +3453,6 @@ class InspectionMedia extends DataClass implements Insertable<InspectionMedia> {
       attempts: data.attempts.present ? data.attempts.value : this.attempts,
       lastError: data.lastError.present ? data.lastError.value : this.lastError,
       itemId: data.itemId.present ? data.itemId.value : this.itemId,
-      meterId: data.meterId.present ? data.meterId.value : this.meterId,
       shotSlot: data.shotSlot.present ? data.shotSlot.value : this.shotSlot,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -3916,7 +3486,6 @@ class InspectionMedia extends DataClass implements Insertable<InspectionMedia> {
           ..write('attempts: $attempts, ')
           ..write('lastError: $lastError, ')
           ..write('itemId: $itemId, ')
-          ..write('meterId: $meterId, ')
           ..write('shotSlot: $shotSlot, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
@@ -3950,7 +3519,6 @@ class InspectionMedia extends DataClass implements Insertable<InspectionMedia> {
     attempts,
     lastError,
     itemId,
-    meterId,
     shotSlot,
     createdAt,
     updatedAt,
@@ -3983,7 +3551,6 @@ class InspectionMedia extends DataClass implements Insertable<InspectionMedia> {
           other.attempts == this.attempts &&
           other.lastError == this.lastError &&
           other.itemId == this.itemId &&
-          other.meterId == this.meterId &&
           other.shotSlot == this.shotSlot &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
@@ -4014,7 +3581,6 @@ class InspectionMediaItemsCompanion extends UpdateCompanion<InspectionMedia> {
   final Value<int> attempts;
   final Value<String?> lastError;
   final Value<String?> itemId;
-  final Value<String?> meterId;
   final Value<String?> shotSlot;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
@@ -4044,7 +3610,6 @@ class InspectionMediaItemsCompanion extends UpdateCompanion<InspectionMedia> {
     this.attempts = const Value.absent(),
     this.lastError = const Value.absent(),
     this.itemId = const Value.absent(),
-    this.meterId = const Value.absent(),
     this.shotSlot = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -4075,7 +3640,6 @@ class InspectionMediaItemsCompanion extends UpdateCompanion<InspectionMedia> {
     this.attempts = const Value.absent(),
     this.lastError = const Value.absent(),
     this.itemId = const Value.absent(),
-    this.meterId = const Value.absent(),
     this.shotSlot = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
@@ -4119,7 +3683,6 @@ class InspectionMediaItemsCompanion extends UpdateCompanion<InspectionMedia> {
     Expression<int>? attempts,
     Expression<String>? lastError,
     Expression<String>? itemId,
-    Expression<String>? meterId,
     Expression<String>? shotSlot,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -4150,7 +3713,6 @@ class InspectionMediaItemsCompanion extends UpdateCompanion<InspectionMedia> {
       if (attempts != null) 'attempts': attempts,
       if (lastError != null) 'last_error': lastError,
       if (itemId != null) 'item_id': itemId,
-      if (meterId != null) 'meter_id': meterId,
       if (shotSlot != null) 'shot_slot': shotSlot,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -4183,7 +3745,6 @@ class InspectionMediaItemsCompanion extends UpdateCompanion<InspectionMedia> {
     Value<int>? attempts,
     Value<String?>? lastError,
     Value<String?>? itemId,
-    Value<String?>? meterId,
     Value<String?>? shotSlot,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
@@ -4214,7 +3775,6 @@ class InspectionMediaItemsCompanion extends UpdateCompanion<InspectionMedia> {
       attempts: attempts ?? this.attempts,
       lastError: lastError ?? this.lastError,
       itemId: itemId ?? this.itemId,
-      meterId: meterId ?? this.meterId,
       shotSlot: shotSlot ?? this.shotSlot,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -4297,9 +3857,6 @@ class InspectionMediaItemsCompanion extends UpdateCompanion<InspectionMedia> {
     if (itemId.present) {
       map['item_id'] = Variable<String>(itemId.value);
     }
-    if (meterId.present) {
-      map['meter_id'] = Variable<String>(meterId.value);
-    }
     if (shotSlot.present) {
       map['shot_slot'] = Variable<String>(shotSlot.value);
     }
@@ -4342,7 +3899,6 @@ class InspectionMediaItemsCompanion extends UpdateCompanion<InspectionMedia> {
           ..write('attempts: $attempts, ')
           ..write('lastError: $lastError, ')
           ..write('itemId: $itemId, ')
-          ..write('meterId: $meterId, ')
           ..write('shotSlot: $shotSlot, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -4361,9 +3917,6 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this,
   );
   late final $InspectionItemsTable inspectionItems = $InspectionItemsTable(
-    this,
-  );
-  late final $InspectionMetersTable inspectionMeters = $InspectionMetersTable(
     this,
   );
   late final $InspectionMediaItemsTable inspectionMediaItems =
@@ -4397,7 +3950,6 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     inspectionReports,
     inspectionAreas,
     inspectionItems,
-    inspectionMeters,
     inspectionMediaItems,
     idxInspectionReportsAdvisor,
     idxInspectionAreasReport,
@@ -4433,13 +3985,6 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         'inspection_reports',
         limitUpdateKind: UpdateKind.delete,
       ),
-      result: [TableUpdate('inspection_meters', kind: UpdateKind.delete)],
-    ),
-    WritePropagation(
-      on: TableUpdateQuery.onTableName(
-        'inspection_reports',
-        limitUpdateKind: UpdateKind.delete,
-      ),
       result: [TableUpdate('inspection_media', kind: UpdateKind.delete)],
     ),
     WritePropagation(
@@ -4452,13 +3997,6 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     WritePropagation(
       on: TableUpdateQuery.onTableName(
         'inspection_items',
-        limitUpdateKind: UpdateKind.delete,
-      ),
-      result: [TableUpdate('inspection_media', kind: UpdateKind.update)],
-    ),
-    WritePropagation(
-      on: TableUpdateQuery.onTableName(
-        'inspection_meters',
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('inspection_media', kind: UpdateKind.update)],
@@ -4490,6 +4028,9 @@ typedef $$InspectionReportsTableCreateCompanionBuilder =
       Value<int?> remotesCount,
       Value<int?> cardsCount,
       Value<String> accessNotes,
+      Value<bool> hasWater,
+      Value<bool> hasEnergy,
+      Value<bool> hasGas,
       Value<int> rowid,
     });
 typedef $$InspectionReportsTableUpdateCompanionBuilder =
@@ -4513,6 +4054,9 @@ typedef $$InspectionReportsTableUpdateCompanionBuilder =
       Value<int?> remotesCount,
       Value<int?> cardsCount,
       Value<String> accessNotes,
+      Value<bool> hasWater,
+      Value<bool> hasEnergy,
+      Value<bool> hasGas,
       Value<int> rowid,
     });
 
@@ -4563,26 +4107,6 @@ final class $$InspectionReportsTableReferences
 
     final cache = $_typedResult.readTableOrNull(
       _inspectionItemsRefsTable($_db),
-    );
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: cache),
-    );
-  }
-
-  static MultiTypedResultKey<$InspectionMetersTable, List<InspectionMeter>>
-  _inspectionMetersRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
-    db.inspectionMeters,
-    aliasName: 'inspection_reports__id__inspection_meters__report_id',
-  );
-
-  $$InspectionMetersTableProcessedTableManager get inspectionMetersRefs {
-    final manager = $$InspectionMetersTableTableManager(
-      $_db,
-      $_db.inspectionMeters,
-    ).filter((f) => f.reportId.id.sqlEquals($_itemColumn<String>('id')!));
-
-    final cache = $_typedResult.readTableOrNull(
-      _inspectionMetersRefsTable($_db),
     );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
@@ -4716,6 +4240,21 @@ class $$InspectionReportsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<bool> get hasWater => $composableBuilder(
+    column: $table.hasWater,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get hasEnergy => $composableBuilder(
+    column: $table.hasEnergy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get hasGas => $composableBuilder(
+    column: $table.hasGas,
+    builder: (column) => ColumnFilters(column),
+  );
+
   Expression<bool> inspectionAreasRefs(
     Expression<bool> Function($$InspectionAreasTableFilterComposer f) f,
   ) {
@@ -4757,31 +4296,6 @@ class $$InspectionReportsTableFilterComposer
           }) => $$InspectionItemsTableFilterComposer(
             $db: $db,
             $table: $db.inspectionItems,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-
-  Expression<bool> inspectionMetersRefs(
-    Expression<bool> Function($$InspectionMetersTableFilterComposer f) f,
-  ) {
-    final $$InspectionMetersTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.inspectionMeters,
-      getReferencedColumn: (t) => t.reportId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$InspectionMetersTableFilterComposer(
-            $db: $db,
-            $table: $db.inspectionMeters,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -4920,6 +4434,21 @@ class $$InspectionReportsTableOrderingComposer
     column: $table.accessNotes,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get hasWater => $composableBuilder(
+    column: $table.hasWater,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get hasEnergy => $composableBuilder(
+    column: $table.hasEnergy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get hasGas => $composableBuilder(
+    column: $table.hasGas,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$InspectionReportsTableAnnotationComposer
@@ -5010,6 +4539,15 @@ class $$InspectionReportsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<bool> get hasWater =>
+      $composableBuilder(column: $table.hasWater, builder: (column) => column);
+
+  GeneratedColumn<bool> get hasEnergy =>
+      $composableBuilder(column: $table.hasEnergy, builder: (column) => column);
+
+  GeneratedColumn<bool> get hasGas =>
+      $composableBuilder(column: $table.hasGas, builder: (column) => column);
+
   Expression<T> inspectionAreasRefs<T extends Object>(
     Expression<T> Function($$InspectionAreasTableAnnotationComposer a) f,
   ) {
@@ -5051,31 +4589,6 @@ class $$InspectionReportsTableAnnotationComposer
           }) => $$InspectionItemsTableAnnotationComposer(
             $db: $db,
             $table: $db.inspectionItems,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-
-  Expression<T> inspectionMetersRefs<T extends Object>(
-    Expression<T> Function($$InspectionMetersTableAnnotationComposer a) f,
-  ) {
-    final $$InspectionMetersTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.inspectionMeters,
-      getReferencedColumn: (t) => t.reportId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$InspectionMetersTableAnnotationComposer(
-            $db: $db,
-            $table: $db.inspectionMeters,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -5128,7 +4641,6 @@ class $$InspectionReportsTableTableManager
           PrefetchHooks Function({
             bool inspectionAreasRefs,
             bool inspectionItemsRefs,
-            bool inspectionMetersRefs,
             bool inspectionMediaItemsRefs,
           })
         > {
@@ -5169,6 +4681,9 @@ class $$InspectionReportsTableTableManager
                 Value<int?> remotesCount = const Value.absent(),
                 Value<int?> cardsCount = const Value.absent(),
                 Value<String> accessNotes = const Value.absent(),
+                Value<bool> hasWater = const Value.absent(),
+                Value<bool> hasEnergy = const Value.absent(),
+                Value<bool> hasGas = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => InspectionReportsCompanion(
                 id: id,
@@ -5190,6 +4705,9 @@ class $$InspectionReportsTableTableManager
                 remotesCount: remotesCount,
                 cardsCount: cardsCount,
                 accessNotes: accessNotes,
+                hasWater: hasWater,
+                hasEnergy: hasEnergy,
+                hasGas: hasGas,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -5213,6 +4731,9 @@ class $$InspectionReportsTableTableManager
                 Value<int?> remotesCount = const Value.absent(),
                 Value<int?> cardsCount = const Value.absent(),
                 Value<String> accessNotes = const Value.absent(),
+                Value<bool> hasWater = const Value.absent(),
+                Value<bool> hasEnergy = const Value.absent(),
+                Value<bool> hasGas = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => InspectionReportsCompanion.insert(
                 id: id,
@@ -5234,6 +4755,9 @@ class $$InspectionReportsTableTableManager
                 remotesCount: remotesCount,
                 cardsCount: cardsCount,
                 accessNotes: accessNotes,
+                hasWater: hasWater,
+                hasEnergy: hasEnergy,
+                hasGas: hasGas,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -5248,7 +4772,6 @@ class $$InspectionReportsTableTableManager
               ({
                 inspectionAreasRefs = false,
                 inspectionItemsRefs = false,
-                inspectionMetersRefs = false,
                 inspectionMediaItemsRefs = false,
               }) {
                 return PrefetchHooks(
@@ -5256,7 +4779,6 @@ class $$InspectionReportsTableTableManager
                   explicitlyWatchedTables: [
                     if (inspectionAreasRefs) db.inspectionAreas,
                     if (inspectionItemsRefs) db.inspectionItems,
-                    if (inspectionMetersRefs) db.inspectionMeters,
                     if (inspectionMediaItemsRefs) db.inspectionMediaItems,
                   ],
                   addJoins: null,
@@ -5298,27 +4820,6 @@ class $$InspectionReportsTableTableManager
                                 table,
                                 p0,
                               ).inspectionItemsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.reportId == item.id,
-                              ),
-                          typedResults: items,
-                        ),
-                      if (inspectionMetersRefs)
-                        await $_getPrefetchedData<
-                          InspectionReport,
-                          $InspectionReportsTable,
-                          InspectionMeter
-                        >(
-                          currentTable: table,
-                          referencedTable: $$InspectionReportsTableReferences
-                              ._inspectionMetersRefsTable(db),
-                          managerFromTypedResult: (p0) =>
-                              $$InspectionReportsTableReferences(
-                                db,
-                                table,
-                                p0,
-                              ).inspectionMetersRefs,
                           referencedItemsForCurrentItem:
                               (item, referencedItems) => referencedItems.where(
                                 (e) => e.reportId == item.id,
@@ -5369,7 +4870,6 @@ typedef $$InspectionReportsTableProcessedTableManager =
       PrefetchHooks Function({
         bool inspectionAreasRefs,
         bool inspectionItemsRefs,
-        bool inspectionMetersRefs,
         bool inspectionMediaItemsRefs,
       })
     >;
@@ -6607,493 +6107,6 @@ typedef $$InspectionItemsTableProcessedTableManager =
         bool inspectionMediaItemsRefs,
       })
     >;
-typedef $$InspectionMetersTableCreateCompanionBuilder =
-    InspectionMetersCompanion Function({
-      required String id,
-      required String reportId,
-      required String service,
-      Value<String?> meterNumber,
-      Value<double?> reading,
-      Value<bool> notPresent,
-      required DateTime createdAt,
-      required DateTime updatedAt,
-      Value<int> rowid,
-    });
-typedef $$InspectionMetersTableUpdateCompanionBuilder =
-    InspectionMetersCompanion Function({
-      Value<String> id,
-      Value<String> reportId,
-      Value<String> service,
-      Value<String?> meterNumber,
-      Value<double?> reading,
-      Value<bool> notPresent,
-      Value<DateTime> createdAt,
-      Value<DateTime> updatedAt,
-      Value<int> rowid,
-    });
-
-final class $$InspectionMetersTableReferences
-    extends
-        BaseReferences<_$AppDatabase, $InspectionMetersTable, InspectionMeter> {
-  $$InspectionMetersTableReferences(
-    super.$_db,
-    super.$_table,
-    super.$_typedResult,
-  );
-
-  static $InspectionReportsTable _reportIdTable(_$AppDatabase db) => db
-      .inspectionReports
-      .createAlias('inspection_meters__report_id__inspection_reports__id');
-
-  $$InspectionReportsTableProcessedTableManager get reportId {
-    final $_column = $_itemColumn<String>('report_id')!;
-
-    final manager = $$InspectionReportsTableTableManager(
-      $_db,
-      $_db.inspectionReports,
-    ).filter((f) => f.id.sqlEquals($_column));
-    final item = $_typedResult.readTableOrNull(_reportIdTable($_db));
-    if (item == null) return manager;
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: [item]),
-    );
-  }
-
-  static MultiTypedResultKey<$InspectionMediaItemsTable, List<InspectionMedia>>
-  _inspectionMediaItemsRefsTable(_$AppDatabase db) =>
-      MultiTypedResultKey.fromTable(
-        db.inspectionMediaItems,
-        aliasName: 'inspection_meters__id__inspection_media__meter_id',
-      );
-
-  $$InspectionMediaItemsTableProcessedTableManager
-  get inspectionMediaItemsRefs {
-    final manager = $$InspectionMediaItemsTableTableManager(
-      $_db,
-      $_db.inspectionMediaItems,
-    ).filter((f) => f.meterId.id.sqlEquals($_itemColumn<String>('id')!));
-
-    final cache = $_typedResult.readTableOrNull(
-      _inspectionMediaItemsRefsTable($_db),
-    );
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: cache),
-    );
-  }
-}
-
-class $$InspectionMetersTableFilterComposer
-    extends Composer<_$AppDatabase, $InspectionMetersTable> {
-  $$InspectionMetersTableFilterComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnFilters<String> get id => $composableBuilder(
-    column: $table.id,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get service => $composableBuilder(
-    column: $table.service,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get meterNumber => $composableBuilder(
-    column: $table.meterNumber,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<double> get reading => $composableBuilder(
-    column: $table.reading,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<bool> get notPresent => $composableBuilder(
-    column: $table.notPresent,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<DateTime> get createdAt => $composableBuilder(
-    column: $table.createdAt,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
-    column: $table.updatedAt,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  $$InspectionReportsTableFilterComposer get reportId {
-    final $$InspectionReportsTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.reportId,
-      referencedTable: $db.inspectionReports,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$InspectionReportsTableFilterComposer(
-            $db: $db,
-            $table: $db.inspectionReports,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-
-  Expression<bool> inspectionMediaItemsRefs(
-    Expression<bool> Function($$InspectionMediaItemsTableFilterComposer f) f,
-  ) {
-    final $$InspectionMediaItemsTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.inspectionMediaItems,
-      getReferencedColumn: (t) => t.meterId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$InspectionMediaItemsTableFilterComposer(
-            $db: $db,
-            $table: $db.inspectionMediaItems,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-}
-
-class $$InspectionMetersTableOrderingComposer
-    extends Composer<_$AppDatabase, $InspectionMetersTable> {
-  $$InspectionMetersTableOrderingComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnOrderings<String> get id => $composableBuilder(
-    column: $table.id,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get service => $composableBuilder(
-    column: $table.service,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get meterNumber => $composableBuilder(
-    column: $table.meterNumber,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<double> get reading => $composableBuilder(
-    column: $table.reading,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<bool> get notPresent => $composableBuilder(
-    column: $table.notPresent,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
-    column: $table.createdAt,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
-    column: $table.updatedAt,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  $$InspectionReportsTableOrderingComposer get reportId {
-    final $$InspectionReportsTableOrderingComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.reportId,
-      referencedTable: $db.inspectionReports,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$InspectionReportsTableOrderingComposer(
-            $db: $db,
-            $table: $db.inspectionReports,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-}
-
-class $$InspectionMetersTableAnnotationComposer
-    extends Composer<_$AppDatabase, $InspectionMetersTable> {
-  $$InspectionMetersTableAnnotationComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  GeneratedColumn<String> get id =>
-      $composableBuilder(column: $table.id, builder: (column) => column);
-
-  GeneratedColumn<String> get service =>
-      $composableBuilder(column: $table.service, builder: (column) => column);
-
-  GeneratedColumn<String> get meterNumber => $composableBuilder(
-    column: $table.meterNumber,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<double> get reading =>
-      $composableBuilder(column: $table.reading, builder: (column) => column);
-
-  GeneratedColumn<bool> get notPresent => $composableBuilder(
-    column: $table.notPresent,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<DateTime> get createdAt =>
-      $composableBuilder(column: $table.createdAt, builder: (column) => column);
-
-  GeneratedColumn<DateTime> get updatedAt =>
-      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
-
-  $$InspectionReportsTableAnnotationComposer get reportId {
-    final $$InspectionReportsTableAnnotationComposer composer =
-        $composerBuilder(
-          composer: this,
-          getCurrentColumn: (t) => t.reportId,
-          referencedTable: $db.inspectionReports,
-          getReferencedColumn: (t) => t.id,
-          builder:
-              (
-                joinBuilder, {
-                $addJoinBuilderToRootComposer,
-                $removeJoinBuilderFromRootComposer,
-              }) => $$InspectionReportsTableAnnotationComposer(
-                $db: $db,
-                $table: $db.inspectionReports,
-                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-                joinBuilder: joinBuilder,
-                $removeJoinBuilderFromRootComposer:
-                    $removeJoinBuilderFromRootComposer,
-              ),
-        );
-    return composer;
-  }
-
-  Expression<T> inspectionMediaItemsRefs<T extends Object>(
-    Expression<T> Function($$InspectionMediaItemsTableAnnotationComposer a) f,
-  ) {
-    final $$InspectionMediaItemsTableAnnotationComposer composer =
-        $composerBuilder(
-          composer: this,
-          getCurrentColumn: (t) => t.id,
-          referencedTable: $db.inspectionMediaItems,
-          getReferencedColumn: (t) => t.meterId,
-          builder:
-              (
-                joinBuilder, {
-                $addJoinBuilderToRootComposer,
-                $removeJoinBuilderFromRootComposer,
-              }) => $$InspectionMediaItemsTableAnnotationComposer(
-                $db: $db,
-                $table: $db.inspectionMediaItems,
-                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-                joinBuilder: joinBuilder,
-                $removeJoinBuilderFromRootComposer:
-                    $removeJoinBuilderFromRootComposer,
-              ),
-        );
-    return f(composer);
-  }
-}
-
-class $$InspectionMetersTableTableManager
-    extends
-        RootTableManager<
-          _$AppDatabase,
-          $InspectionMetersTable,
-          InspectionMeter,
-          $$InspectionMetersTableFilterComposer,
-          $$InspectionMetersTableOrderingComposer,
-          $$InspectionMetersTableAnnotationComposer,
-          $$InspectionMetersTableCreateCompanionBuilder,
-          $$InspectionMetersTableUpdateCompanionBuilder,
-          (InspectionMeter, $$InspectionMetersTableReferences),
-          InspectionMeter,
-          PrefetchHooks Function({bool reportId, bool inspectionMediaItemsRefs})
-        > {
-  $$InspectionMetersTableTableManager(
-    _$AppDatabase db,
-    $InspectionMetersTable table,
-  ) : super(
-        TableManagerState(
-          db: db,
-          table: table,
-          createFilteringComposer: () =>
-              $$InspectionMetersTableFilterComposer($db: db, $table: table),
-          createOrderingComposer: () =>
-              $$InspectionMetersTableOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer: () =>
-              $$InspectionMetersTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback:
-              ({
-                Value<String> id = const Value.absent(),
-                Value<String> reportId = const Value.absent(),
-                Value<String> service = const Value.absent(),
-                Value<String?> meterNumber = const Value.absent(),
-                Value<double?> reading = const Value.absent(),
-                Value<bool> notPresent = const Value.absent(),
-                Value<DateTime> createdAt = const Value.absent(),
-                Value<DateTime> updatedAt = const Value.absent(),
-                Value<int> rowid = const Value.absent(),
-              }) => InspectionMetersCompanion(
-                id: id,
-                reportId: reportId,
-                service: service,
-                meterNumber: meterNumber,
-                reading: reading,
-                notPresent: notPresent,
-                createdAt: createdAt,
-                updatedAt: updatedAt,
-                rowid: rowid,
-              ),
-          createCompanionCallback:
-              ({
-                required String id,
-                required String reportId,
-                required String service,
-                Value<String?> meterNumber = const Value.absent(),
-                Value<double?> reading = const Value.absent(),
-                Value<bool> notPresent = const Value.absent(),
-                required DateTime createdAt,
-                required DateTime updatedAt,
-                Value<int> rowid = const Value.absent(),
-              }) => InspectionMetersCompanion.insert(
-                id: id,
-                reportId: reportId,
-                service: service,
-                meterNumber: meterNumber,
-                reading: reading,
-                notPresent: notPresent,
-                createdAt: createdAt,
-                updatedAt: updatedAt,
-                rowid: rowid,
-              ),
-          withReferenceMapper: (p0) => p0
-              .map(
-                (e) => (
-                  e.readTable(table),
-                  $$InspectionMetersTableReferences(db, table, e),
-                ),
-              )
-              .toList(),
-          prefetchHooksCallback:
-              ({reportId = false, inspectionMediaItemsRefs = false}) {
-                return PrefetchHooks(
-                  db: db,
-                  explicitlyWatchedTables: [
-                    if (inspectionMediaItemsRefs) db.inspectionMediaItems,
-                  ],
-                  addJoins:
-                      <
-                        T extends TableManagerState<
-                          dynamic,
-                          dynamic,
-                          dynamic,
-                          dynamic,
-                          dynamic,
-                          dynamic,
-                          dynamic,
-                          dynamic,
-                          dynamic,
-                          dynamic,
-                          dynamic
-                        >
-                      >(state) {
-                        if (reportId) {
-                          state =
-                              state.withJoin(
-                                    currentTable: table,
-                                    currentColumn: table.reportId,
-                                    referencedTable:
-                                        $$InspectionMetersTableReferences
-                                            ._reportIdTable(db),
-                                    referencedColumn:
-                                        $$InspectionMetersTableReferences
-                                            ._reportIdTable(db)
-                                            .id,
-                                  )
-                                  as T;
-                        }
-
-                        return state;
-                      },
-                  getPrefetchedDataCallback: (items) async {
-                    return [
-                      if (inspectionMediaItemsRefs)
-                        await $_getPrefetchedData<
-                          InspectionMeter,
-                          $InspectionMetersTable,
-                          InspectionMedia
-                        >(
-                          currentTable: table,
-                          referencedTable: $$InspectionMetersTableReferences
-                              ._inspectionMediaItemsRefsTable(db),
-                          managerFromTypedResult: (p0) =>
-                              $$InspectionMetersTableReferences(
-                                db,
-                                table,
-                                p0,
-                              ).inspectionMediaItemsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.meterId == item.id,
-                              ),
-                          typedResults: items,
-                        ),
-                    ];
-                  },
-                );
-              },
-        ),
-      );
-}
-
-typedef $$InspectionMetersTableProcessedTableManager =
-    ProcessedTableManager<
-      _$AppDatabase,
-      $InspectionMetersTable,
-      InspectionMeter,
-      $$InspectionMetersTableFilterComposer,
-      $$InspectionMetersTableOrderingComposer,
-      $$InspectionMetersTableAnnotationComposer,
-      $$InspectionMetersTableCreateCompanionBuilder,
-      $$InspectionMetersTableUpdateCompanionBuilder,
-      (InspectionMeter, $$InspectionMetersTableReferences),
-      InspectionMeter,
-      PrefetchHooks Function({bool reportId, bool inspectionMediaItemsRefs})
-    >;
 typedef $$InspectionMediaItemsTableCreateCompanionBuilder =
     InspectionMediaItemsCompanion Function({
       required String id,
@@ -7120,7 +6133,6 @@ typedef $$InspectionMediaItemsTableCreateCompanionBuilder =
       Value<int> attempts,
       Value<String?> lastError,
       Value<String?> itemId,
-      Value<String?> meterId,
       Value<String?> shotSlot,
       required DateTime createdAt,
       required DateTime updatedAt,
@@ -7152,7 +6164,6 @@ typedef $$InspectionMediaItemsTableUpdateCompanionBuilder =
       Value<int> attempts,
       Value<String?> lastError,
       Value<String?> itemId,
-      Value<String?> meterId,
       Value<String?> shotSlot,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
@@ -7220,24 +6231,6 @@ final class $$InspectionMediaItemsTableReferences
       $_db.inspectionItems,
     ).filter((f) => f.id.sqlEquals($_column));
     final item = $_typedResult.readTableOrNull(_itemIdTable($_db));
-    if (item == null) return manager;
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: [item]),
-    );
-  }
-
-  static $InspectionMetersTable _meterIdTable(_$AppDatabase db) => db
-      .inspectionMeters
-      .createAlias('inspection_media__meter_id__inspection_meters__id');
-
-  $$InspectionMetersTableProcessedTableManager? get meterId {
-    final $_column = $_itemColumn<String>('meter_id');
-    if ($_column == null) return null;
-    final manager = $$InspectionMetersTableTableManager(
-      $_db,
-      $_db.inspectionMeters,
-    ).filter((f) => f.id.sqlEquals($_column));
-    final item = $_typedResult.readTableOrNull(_meterIdTable($_db));
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
@@ -7434,29 +6427,6 @@ class $$InspectionMediaItemsTableFilterComposer
           }) => $$InspectionItemsTableFilterComposer(
             $db: $db,
             $table: $db.inspectionItems,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
-
-  $$InspectionMetersTableFilterComposer get meterId {
-    final $$InspectionMetersTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.meterId,
-      referencedTable: $db.inspectionMeters,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$InspectionMetersTableFilterComposer(
-            $db: $db,
-            $table: $db.inspectionMeters,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -7664,29 +6634,6 @@ class $$InspectionMediaItemsTableOrderingComposer
     );
     return composer;
   }
-
-  $$InspectionMetersTableOrderingComposer get meterId {
-    final $$InspectionMetersTableOrderingComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.meterId,
-      referencedTable: $db.inspectionMeters,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$InspectionMetersTableOrderingComposer(
-            $db: $db,
-            $table: $db.inspectionMeters,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
 }
 
 class $$InspectionMediaItemsTableAnnotationComposer
@@ -7847,29 +6794,6 @@ class $$InspectionMediaItemsTableAnnotationComposer
     );
     return composer;
   }
-
-  $$InspectionMetersTableAnnotationComposer get meterId {
-    final $$InspectionMetersTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.meterId,
-      referencedTable: $db.inspectionMeters,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$InspectionMetersTableAnnotationComposer(
-            $db: $db,
-            $table: $db.inspectionMeters,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
 }
 
 class $$InspectionMediaItemsTableTableManager
@@ -7885,12 +6809,7 @@ class $$InspectionMediaItemsTableTableManager
           $$InspectionMediaItemsTableUpdateCompanionBuilder,
           (InspectionMedia, $$InspectionMediaItemsTableReferences),
           InspectionMedia,
-          PrefetchHooks Function({
-            bool reportId,
-            bool areaId,
-            bool itemId,
-            bool meterId,
-          })
+          PrefetchHooks Function({bool reportId, bool areaId, bool itemId})
         > {
   $$InspectionMediaItemsTableTableManager(
     _$AppDatabase db,
@@ -7937,7 +6856,6 @@ class $$InspectionMediaItemsTableTableManager
                 Value<int> attempts = const Value.absent(),
                 Value<String?> lastError = const Value.absent(),
                 Value<String?> itemId = const Value.absent(),
-                Value<String?> meterId = const Value.absent(),
                 Value<String?> shotSlot = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -7967,7 +6885,6 @@ class $$InspectionMediaItemsTableTableManager
                 attempts: attempts,
                 lastError: lastError,
                 itemId: itemId,
-                meterId: meterId,
                 shotSlot: shotSlot,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -7999,7 +6916,6 @@ class $$InspectionMediaItemsTableTableManager
                 Value<int> attempts = const Value.absent(),
                 Value<String?> lastError = const Value.absent(),
                 Value<String?> itemId = const Value.absent(),
-                Value<String?> meterId = const Value.absent(),
                 Value<String?> shotSlot = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
@@ -8029,7 +6945,6 @@ class $$InspectionMediaItemsTableTableManager
                 attempts: attempts,
                 lastError: lastError,
                 itemId: itemId,
-                meterId: meterId,
                 shotSlot: shotSlot,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -8044,12 +6959,7 @@ class $$InspectionMediaItemsTableTableManager
               )
               .toList(),
           prefetchHooksCallback:
-              ({
-                reportId = false,
-                areaId = false,
-                itemId = false,
-                meterId = false,
-              }) {
+              ({reportId = false, areaId = false, itemId = false}) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [],
@@ -8114,21 +7024,6 @@ class $$InspectionMediaItemsTableTableManager
                                   )
                                   as T;
                         }
-                        if (meterId) {
-                          state =
-                              state.withJoin(
-                                    currentTable: table,
-                                    currentColumn: table.meterId,
-                                    referencedTable:
-                                        $$InspectionMediaItemsTableReferences
-                                            ._meterIdTable(db),
-                                    referencedColumn:
-                                        $$InspectionMediaItemsTableReferences
-                                            ._meterIdTable(db)
-                                            .id,
-                                  )
-                                  as T;
-                        }
 
                         return state;
                       },
@@ -8153,12 +7048,7 @@ typedef $$InspectionMediaItemsTableProcessedTableManager =
       $$InspectionMediaItemsTableUpdateCompanionBuilder,
       (InspectionMedia, $$InspectionMediaItemsTableReferences),
       InspectionMedia,
-      PrefetchHooks Function({
-        bool reportId,
-        bool areaId,
-        bool itemId,
-        bool meterId,
-      })
+      PrefetchHooks Function({bool reportId, bool areaId, bool itemId})
     >;
 
 class $AppDatabaseManager {
@@ -8170,8 +7060,6 @@ class $AppDatabaseManager {
       $$InspectionAreasTableTableManager(_db, _db.inspectionAreas);
   $$InspectionItemsTableTableManager get inspectionItems =>
       $$InspectionItemsTableTableManager(_db, _db.inspectionItems);
-  $$InspectionMetersTableTableManager get inspectionMeters =>
-      $$InspectionMetersTableTableManager(_db, _db.inspectionMeters);
   $$InspectionMediaItemsTableTableManager get inspectionMediaItems =>
       $$InspectionMediaItemsTableTableManager(_db, _db.inspectionMediaItems);
 }

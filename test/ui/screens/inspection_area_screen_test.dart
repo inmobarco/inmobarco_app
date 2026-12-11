@@ -225,38 +225,35 @@ void main() {
       await h.unmount(tester);
     });
 
-    testWidgets('meter readings are validated before saving', (tester) async {
+    testWidgets('services are plain checks, not required', (tester) async {
       await h.createReport(tester);
       await pumpArea(tester, 'general');
 
-      final readings = find.widgetWithText(TextField, 'Lectura');
-      expect(readings, findsNWidgets(3));
-      await tester.enterText(readings.first, '12345,5');
-      await tester.pump(const Duration(milliseconds: 600));
-      await h.settle(tester);
-      expect((await h.snapshot(tester)).meters.first.reading, 12345.5);
+      expect(find.text('Servicios'), findsOneWidget);
+      expect(find.text('Contadores'), findsNothing);
+      expect(find.widgetWithText(TextField, 'Lectura'), findsNothing);
+      expect(find.byType(CheckboxListTile), findsNWidgets(3));
+      expect(find.textContaining('gas'), findsNothing);
 
-      await tester.enterText(readings.at(1), '1,23456');
-      await tester.pump();
-      expect(find.text('Hasta 9 enteros y 3 decimales'), findsOneWidget);
-      await tester.pump(const Duration(milliseconds: 600));
-      await h.settle(tester);
-      expect((await h.snapshot(tester)).meters[1].reading, isNull);
+      await h.tapAndSettle(
+        tester,
+        find.widgetWithText(CheckboxListTile, 'Agua'),
+      );
+      await h.tapAndSettle(
+        tester,
+        find.widgetWithText(CheckboxListTile, 'Gas'),
+      );
+      var snapshot = await h.snapshot(tester);
+      expect(snapshot.hasService(InspectionService.water), isTrue);
+      expect(snapshot.hasService(InspectionService.energy), isFalse);
+      expect(snapshot.hasService(InspectionService.gas), isTrue);
 
-      await h.unmount(tester);
-    });
-
-    testWidgets('gas can be marked "No tiene"', (tester) async {
-      await h.createReport(tester);
-      await pumpArea(tester, 'general');
-
-      expect(find.textContaining('de gas'), findsOneWidget);
-      await h.tapAndSettle(tester, find.byType(Switch));
-
-      expect((await h.snapshot(tester)).meters[2].notPresent, isTrue);
-      expect(find.text('El inmueble no tiene este servicio.'), findsOneWidget);
-      expect(find.widgetWithText(TextField, 'Lectura'), findsNWidgets(2));
-      expect(find.textContaining('de gas'), findsNothing);
+      await h.tapAndSettle(
+        tester,
+        find.widgetWithText(CheckboxListTile, 'Gas'),
+      );
+      snapshot = await h.snapshot(tester);
+      expect(snapshot.hasService(InspectionService.gas), isFalse);
 
       await h.unmount(tester);
     });
@@ -268,7 +265,14 @@ void main() {
 
       expect(find.text('Sección completa'), findsOneWidget);
       expect(find.text('foto_1'), findsOneWidget);
-      expect(find.text('1234.5'), findsNWidgets(2));
+      bool checked(String label) => tester
+          .widget<CheckboxListTile>(
+            find.widgetWithText(CheckboxListTile, label),
+          )
+          .value!;
+      expect(checked('Agua'), isTrue);
+      expect(checked('Energía'), isTrue);
+      expect(checked('Gas'), isFalse);
 
       await h.unmount(tester);
     });
