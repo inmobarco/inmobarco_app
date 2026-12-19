@@ -226,7 +226,7 @@ class _AddResidentialScreenState extends State<AddResidentialScreen> {
             TextFormField(
               controller: _name,
               readOnly: _isEdit,
-              textCapitalization: TextCapitalization.words,
+              textCapitalization: TextCapitalization.characters,
               decoration: InputDecoration(
                 labelText: 'Nombre *',
                 border: const OutlineInputBorder(),
@@ -240,6 +240,7 @@ class _AddResidentialScreenState extends State<AddResidentialScreen> {
             TextFormField(
               controller: _address,
               readOnly: _isEdit,
+              textCapitalization: TextCapitalization.characters,
               decoration: InputDecoration(
                 labelText: 'Dirección *',
                 border: const OutlineInputBorder(),

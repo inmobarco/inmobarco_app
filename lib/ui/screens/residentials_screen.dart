@@ -15,6 +15,23 @@ class ResidentialsScreen extends StatefulWidget {
 
 class _ResidentialsScreenState extends State<ResidentialsScreen> {
   bool _refreshing = false;
+  final _searchController = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged(String value) {
+    setState(() => _query = normalizeSortText(value.trim()));
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    _onSearchChanged('');
+  }
 
   Future<void> _refresh() async {
     final globalData = context.read<GlobalDataService>();
@@ -58,6 +75,13 @@ class _ResidentialsScreenState extends State<ResidentialsScreen> {
     final complexes = globalData.residentialComplexes
         .where((c) => c['active'] != false)
         .toList();
+    // Búsqueda local por nombre: la lista completa ya está en memoria.
+    final visible = _query.isEmpty
+        ? complexes
+        : complexes
+            .where((c) =>
+                normalizeSortText(c['name']?.toString() ?? '').contains(_query))
+            .toList();
 
     return Scaffold(
       floatingActionButton: FloatingActionButton(
@@ -67,30 +91,59 @@ class _ResidentialsScreenState extends State<ResidentialsScreen> {
         tooltip: 'Nuevo residencial',
         child: const Icon(Icons.add, color: AppColors.pureWhite),
       ),
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        child: (_refreshing && complexes.isEmpty)
-            ? const Center(child: CircularProgressIndicator())
-            : complexes.isEmpty
-                ? ListView(
-                    children: const [
-                      SizedBox(height: 120),
-                      Center(
-                        child: Text(
-                          'No hay residenciales',
-                          style: TextStyle(color: AppColors.textColor2),
-                        ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: TextField(
+              controller: _searchController,
+              onChanged: _onSearchChanged,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: 'Buscar por nombre',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _query.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.clear),
+                        tooltip: 'Limpiar',
+                        onPressed: _clearSearch,
                       ),
-                    ],
-                  )
-                : ListView.separated(
-                    itemCount: complexes.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
-                    itemBuilder: (context, index) {
-                      final c = complexes[index];
-                      return _buildTile(globalData, c);
-                    },
-                  ),
+                border: const OutlineInputBorder(),
+                isDense: true,
+              ),
+            ),
+          ),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: _refresh,
+              child: (_refreshing && complexes.isEmpty)
+                  ? const Center(child: CircularProgressIndicator())
+                  : visible.isEmpty
+                      ? ListView(
+                          children: [
+                            const SizedBox(height: 120),
+                            Center(
+                              child: Text(
+                                complexes.isEmpty
+                                    ? 'No hay residenciales'
+                                    : 'Ningún residencial coincide con la búsqueda',
+                                style: const TextStyle(color: AppColors.textColor2),
+                              ),
+                            ),
+                          ],
+                        )
+                      : ListView.separated(
+                          keyboardDismissBehavior:
+                              ScrollViewKeyboardDismissBehavior.onDrag,
+                          itemCount: visible.length,
+                          separatorBuilder: (_, _) => const Divider(height: 1),
+                          itemBuilder: (context, index) =>
+                              _buildTile(globalData, visible[index]),
+                        ),
+            ),
+          ),
+        ],
       ),
     );
   }
