@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:inmobarco_app/data/services/device_storage.dart';
 import 'package:inmobarco_app/data/services/inspection_media_service.dart';
@@ -97,6 +98,43 @@ class FakeInspectionMedia implements InspectionMediaService {
       height: 1536,
       sizeBytes: 512000,
       sha256: 'f' * 64,
+    );
+  }
+
+  /// Firmas guardadas: los bytes PNG que llegaron.
+  final signatures = <Uint8List>[];
+
+  /// Fotos del firmante procesadas: su ruta de origen.
+  final signerPhotos = <String>[];
+
+  @override
+  Future<ProcessedPhoto> saveSignature(String reportId, Uint8List png) async {
+    signatures.add(png);
+    final id = 'signature${++_seq}';
+    return ProcessedPhoto(
+      id: id,
+      relativePath: InspectionMediaService.signoffPathFor(reportId, id),
+      width: 800,
+      height: 300,
+      sizeBytes: 45210,
+      sha256: 'c' * 64,
+    );
+  }
+
+  @override
+  Future<ProcessedPhoto> processSignerPhoto(
+    String reportId,
+    String sourcePath,
+  ) async {
+    signerPhotos.add(sourcePath);
+    final id = 'signer${++_seq}';
+    return ProcessedPhoto(
+      id: id,
+      relativePath: InspectionMediaService.signoffPathFor(reportId, id),
+      width: 768,
+      height: 1024,
+      sizeBytes: 150000,
+      sha256: 'd' * 64,
     );
   }
 

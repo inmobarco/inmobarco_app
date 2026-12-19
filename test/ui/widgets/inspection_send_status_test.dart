@@ -27,6 +27,7 @@ void main() {
       String syncStatus, {
       String? error,
       bool sending = false,
+      bool signedOff = true,
     }) => InspectionSendStage.of(
       draft.copyWith(
         status: InspectionStatus.completed,
@@ -34,12 +35,22 @@ void main() {
         syncError: Value(error),
       ),
       sending: sending,
+      signedOff: signedOff,
     );
 
     test('follows the report from draft to delivered', () {
       expect(
-        InspectionSendStage.of(draft, sending: false),
+        InspectionSendStage.of(draft, sending: false, signedOff: false),
         InspectionSendStage.draft,
+      );
+      expect(
+        stageOf(InspectionSyncStatus.local, signedOff: false),
+        InspectionSendStage.unsigned,
+      );
+      // Salió de la cola por falta de firma: sigue pidiendo firma.
+      expect(
+        stageOf(InspectionSyncStatus.local, error: 'x', signedOff: false),
+        InspectionSendStage.unsigned,
       );
       expect(stageOf(InspectionSyncStatus.local), InspectionSendStage.ready);
       expect(

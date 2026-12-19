@@ -14,6 +14,7 @@ import 'data/local/app_database.dart';
 import 'data/services/api_service.dart';
 import 'data/services/cache_service.dart';
 import 'data/services/inspection_api_service.dart';
+import 'data/services/inspection_consent_service.dart';
 import 'data/services/inspection_media_service.dart';
 import 'data/services/inspection_sender.dart';
 import 'data/services/inspection_uploader.dart';
@@ -187,6 +188,12 @@ class InmobarcoApp extends StatelessWidget {
           create: (context) => InspectionProvider(
             dao: appDatabase.inspectionDao,
             media: inspectionMedia,
+          ),
+        ),
+        Provider(
+          create: (context) => InspectionConsentService(
+            appDatabase.inspectionConsentDao,
+            api: InspectionApiService.create,
           ),
         ),
         ChangeNotifierProvider(

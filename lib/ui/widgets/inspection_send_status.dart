@@ -10,7 +10,10 @@ import '../../data/services/inspection_sender.dart';
 enum InspectionSendStage {
   draft('Borrador', Icons.edit_outlined, AppColors.warning),
 
-  /// Finalizado; falta tocar "Enviar".
+  /// Finalizado; falta la firma o el motivo por el que no se firma.
+  unsigned('Falta firma', Icons.draw_outlined, AppColors.warning),
+
+  /// Finalizado y firmado; falta tocar "Enviar".
   ready('Finalizado', Icons.check_circle_outline, AppColors.primaryColor),
 
   /// Salió de la cola por un error que reintentar no arregla.
@@ -33,10 +36,12 @@ enum InspectionSendStage {
   final IconData icon;
   final Color color;
 
-  /// [sending]: es el que la cola está enviando ahora.
+  /// [sending]: es el que la cola está enviando ahora. [signedOff]: tiene
+  /// firma o el motivo por el que no se firmó.
   static InspectionSendStage of(
     InspectionReport report, {
     required bool sending,
+    required bool signedOff,
   }) {
     if (report.status != InspectionStatus.completed) return draft;
     return switch (report.syncStatus) {
@@ -48,6 +53,7 @@ enum InspectionSendStage {
             : report.syncError == null
             ? queued
             : retrying,
+      _ when !signedOff => unsigned,
       _ => report.syncError == null ? ready : failed,
     };
   }

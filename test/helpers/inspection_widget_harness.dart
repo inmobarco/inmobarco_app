@@ -6,11 +6,13 @@ import 'package:inmobarco_app/core/constants/inspection_checklist.dart';
 import 'package:inmobarco_app/core/constants/inspection_constants.dart';
 import 'package:inmobarco_app/data/local/app_database.dart';
 import 'package:inmobarco_app/data/local/daos/inspection_dao.dart';
+import 'package:inmobarco_app/data/services/inspection_consent_service.dart';
 import 'package:inmobarco_app/domain/models/inspection_property.dart';
 import 'package:inmobarco_app/ui/providers/inspection_provider.dart';
 import 'package:inmobarco_app/ui/providers/inspection_send_provider.dart';
 import 'package:provider/provider.dart';
 
+import 'fake_inspection_consent.dart';
 import 'fake_inspection_media.dart';
 import 'fake_inspection_sender.dart';
 import 'inspection_fill.dart';
@@ -28,7 +30,8 @@ class InspectionWidgetHarness {
       ),
     );
     dao = db.inspectionDao;
-    provider = InspectionProvider(dao: dao, media: FakeInspectionMedia());
+    media = FakeInspectionMedia();
+    provider = InspectionProvider(dao: dao, media: media);
     sender = FakeInspectionSender(dao);
     // Sin startListening: solo envía con "Enviar".
     sendProvider = InspectionSendProvider(
@@ -41,7 +44,14 @@ class InspectionWidgetHarness {
 
   late final AppDatabase db;
   late final InspectionDao dao;
+  late final FakeInspectionMedia media;
   late final InspectionProvider provider;
+
+  /// Con el texto de la autorización ya guardado y servidor disponible.
+  final consents = FakeInspectionConsent(
+    saved: FakeInspectionConsent.text(),
+    server: FakeInspectionConsent.text(),
+  );
   late final FakeInspectionSender sender;
   late final InspectionSendProvider sendProvider;
   late String reportId;
@@ -130,6 +140,7 @@ class InspectionWidgetHarness {
         providers: [
           ChangeNotifierProvider.value(value: provider),
           ChangeNotifierProvider.value(value: sendProvider),
+          Provider<InspectionConsentService>.value(value: consents),
         ],
         child: MaterialApp(home: screen),
       ),

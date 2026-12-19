@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/constants/inspection_constants.dart';
+import '../../core/constants/inspection_signoff.dart';
 import '../../domain/models/inspection_photo_link.dart';
 
 /// Foto ya comprimida en su ruta definitiva, lista para insertar su fila.
@@ -167,6 +168,15 @@ class InspectionMediaService {
         reportId,
         '$mediaId.${InspectionMediaSpec.extension}',
       );
+
+  /// Ruta relativa de la firma o la foto del firmante:
+  /// `inspections/{report_id}/signoff/{id}.jpg`.
+  static String signoffPathFor(String reportId, String fileId) => p.posix.join(
+    InspectionConstants.mediaRootDir,
+    reportId,
+    InspectionSignoffLimits.dir,
+    '$fileId.${InspectionMediaSpec.extension}',
+  );
 
   /// Requiere [init].
   File fileFor(String relativePath) {
@@ -337,6 +347,108 @@ class InspectionMediaService {
     } finally {
       buffer.dispose();
     }
+  }
+
+  /// Guarda la firma dibujada: [png] (con fondo blanco: el JPEG no tiene
+  /// transparencia) pasa a JPEG en `signoff/`. Lanza
+  /// [InspectionMediaException] si queda por encima de los límites de la API.
+  Future<ProcessedPhoto> saveSignature(String reportId, Uint8List png) async {
+    await init();
+    const role = InspectionSignoffFileRole.signature;
+    final id = _newId();
+    final relativePath = signoffPathFor(reportId, id);
+    final target = fileFor(relativePath);
+    try {
+      await target.parent.create(recursive: true);
+      final jpeg = await FlutterImageCompress.compressWithList(
+        png,
+        format: CompressFormat.jpeg,
+        quality: 90,
+        keepExif: false,
+        minWidth: role.maxLongSide,
+        minHeight: role.maxLongSide,
+      );
+      await target.writeAsBytes(jpeg, flush: true);
+      return _checkSignoffFile(id, relativePath, jpeg, role);
+    } catch (_) {
+      await _deleteQuietly(target);
+      rethrow;
+    }
+  }
+
+  /// Comprime la foto del firmante de [sourcePath] a 1024 px en `signoff/`.
+  /// No borra el original.
+  Future<ProcessedPhoto> processSignerPhoto(
+    String reportId,
+    String sourcePath,
+  ) async {
+    await init();
+    const role = InspectionSignoffFileRole.photo;
+    final id = _newId();
+    final relativePath = signoffPathFor(reportId, id);
+    final target = fileFor(relativePath);
+    try {
+      await target.parent.create(recursive: true);
+      final source = await _encodedSize(sourcePath);
+      final minSide = InspectionMediaSpec.compressMinSide(
+        source.width,
+        source.height,
+        longSideLimit: role.maxLongSide,
+      );
+      final result = await FlutterImageCompress.compressAndGetFile(
+        sourcePath,
+        target.path,
+        minWidth: minSide,
+        minHeight: minSide,
+        quality: 85,
+        format: CompressFormat.jpeg,
+        keepExif: false,
+        autoCorrectionAngle: true,
+        inSampleSize: InspectionMediaSpec.compressSampleSize(
+          source.width,
+          source.height,
+          longSideLimit: role.maxLongSide,
+        ),
+      );
+      if (result == null) {
+        throw const InspectionMediaException(
+          'La compresión no produjo archivo',
+        );
+      }
+      return _checkSignoffFile(
+        id,
+        relativePath,
+        await target.readAsBytes(),
+        role,
+      );
+    } catch (_) {
+      await _deleteQuietly(target);
+      rethrow;
+    }
+  }
+
+  static ProcessedPhoto _checkSignoffFile(
+    String id,
+    String relativePath,
+    Uint8List bytes,
+    InspectionSignoffFileRole role,
+  ) {
+    final info = analyzeJpegBytes(bytes);
+    final longSide = info.width > info.height ? info.width : info.height;
+    if (longSide > role.maxLongSide || info.sizeBytes > role.maxBytes) {
+      throw InspectionMediaException(
+        'La imagen de ${role.description} quedó de ${info.width}×'
+        '${info.height} y ${info.sizeBytes} bytes',
+      );
+    }
+    return ProcessedPhoto(
+      id: id,
+      relativePath: relativePath,
+      width: info.width,
+      height: info.height,
+      sizeBytes: info.sizeBytes,
+      sha256: info.sha256,
+    );
   }
 
   Future<void> deleteFile(String relativePath) async {

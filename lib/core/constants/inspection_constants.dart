@@ -33,20 +33,30 @@ class InspectionMediaSpec {
   /// corto en 2048 y el largo por encima. Con el lado corto objetivo en ambos
   /// parámetros, el `min` siempre toma el lado corto y el largo queda en
   /// [maxLongSide], sin importar si el sensor guardó la foto rotada.
-  static int compressMinSide(int width, int height) {
+  ///
+  /// [longSideLimit] cambia el tope (la foto del firmante usa 1024).
+  static int compressMinSide(
+    int width,
+    int height, {
+    int longSideLimit = maxLongSide,
+  }) {
     final longSide = math.max(width, height);
     final shortSide = math.min(width, height);
-    if (longSide <= maxLongSide) return shortSide;
-    return math.max(1, (shortSide * maxLongSide / longSide).floor());
+    if (longSide <= longSideLimit) return shortSide;
+    return math.max(1, (shortSide * longSideLimit / longSide).floor());
   }
 
   /// `inSampleSize` del plugin: decodifica a 1/2, 1/4… cuando la foto es tan
   /// grande que se puede reducir y aún quedar por encima de [maxLongSide].
   /// Evita cargar en memoria el bitmap completo de cámaras de 50 MP.
-  static int compressSampleSize(int width, int height) {
+  static int compressSampleSize(
+    int width,
+    int height, {
+    int longSideLimit = maxLongSide,
+  }) {
     final longSide = math.max(width, height);
     var sample = 1;
-    while (longSide ~/ (sample * 2) >= maxLongSide) {
+    while (longSide ~/ (sample * 2) >= longSideLimit) {
       sample *= 2;
     }
     return sample;
