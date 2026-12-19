@@ -194,7 +194,10 @@ class InspectionProvider extends ChangeNotifier {
 
   /// Lanza [InspectionException] si ya se sincronizó.
   Future<void> reopen(String reportId) async {
-    await _dao.reopenReport(reportId);
+    // La firma se pierde al reabrir: se borran sus archivos.
+    for (final path in await _dao.reopenReport(reportId)) {
+      await _media.deleteFile(path);
+    }
     // Fotos que quedaron pendientes mientras estaba finalizado.
     await resumePending(reportId);
   }
@@ -590,6 +593,10 @@ class InspectionProvider extends ChangeNotifier {
       'Las secciones obligatorias no se pueden eliminar.',
     InspectionError.shotTaken => 'Esa toma ya tiene foto.',
     InspectionError.notQueued => 'El inventario no está en cola de envío.',
+    InspectionError.notSignedOff =>
+      'Falta la firma del inventario o el motivo por el que no se firmó.',
+    InspectionError.sendPending =>
+      'El inventario está en cola de envío: ya no se puede cambiar la firma.',
   };
 
   /// Mensaje cuando el teléfono no tiene espacio para seguir.

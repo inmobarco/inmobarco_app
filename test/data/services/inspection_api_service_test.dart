@@ -105,6 +105,7 @@ void main() {
               'status': 'submitted',
               'submitted_at': '2026-12-10T15:41:02Z',
               'total_media': 42,
+              'pdf_status': 'pending',
             });
 
       final confirm = await service.confirmMedia('r1', ['f1', 'f3', 'f4']);
@@ -117,6 +118,24 @@ void main() {
       expect(api.requests.last.path, '/inspections/r1/submit');
       expect(submit.submittedAt, DateTime.utc(2026, 12, 10, 15, 41, 2));
       expect(submit.totalMedia, 42);
+      expect(submit.pdfStatus, 'pending');
+    });
+
+    test('the current consent text', () async {
+      api.respond = (_) => _json(200, {
+        'version': 1,
+        'title': 'Autorización',
+        'body': 'Uno.\n\nDos.',
+        'published_at': '2026-12-19T12:00:00-05:00',
+      });
+
+      final consent = await service.fetchCurrentConsent();
+      expect(api.requests.single.method, 'GET');
+      expect(api.requests.single.path, '/inspections/consent/current');
+      expect(consent.version, 1);
+      expect(consent.title, 'Autorización');
+      expect(consent.body, 'Uno.\n\nDos.');
+      expect(consent.publishedAt, DateTime.utc(2026, 12, 19, 17));
     });
 
     test('batches must have 1 to 20 distinct ids', () {

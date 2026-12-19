@@ -8,6 +8,7 @@ import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v2.dart' as v2;
 import 'generated/schema_v3.dart' as v3;
 import 'generated/schema_v4.dart' as v4;
+import 'generated/schema_v5.dart' as v5;
 
 /// Pruebas de migración contra los esquemas guardados en `drift_schemas/`.
 ///
@@ -271,6 +272,43 @@ void main() {
         expect(report.remoteRevision, isNull);
         expect(report.lastSyncAttemptAt, isNull);
         expect(report.syncError, isNull);
+      },
+    );
+  });
+
+  test('v4 → v5 keeps the send state and adds no signoff', () async {
+    const stamp = '2026-12-01T15:00:00.000Z';
+    await verifier.testWithDataIntegrity(
+      oldVersion: 4,
+      newVersion: 5,
+      createOld: v4.DatabaseAtV4.new,
+      createNew: v5.DatabaseAtV5.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, db) {
+        batch.insert(
+          db.inspectionReports,
+          v4.InspectionReportsCompanion.insert(
+            id: 'r1',
+            status: const Value('completed'),
+            propertyLabel: 'Apto 101',
+            advisorId: 7,
+            createdAt: stamp,
+            updatedAt: stamp,
+            completedAt: const Value(stamp),
+            syncStatus: const Value('queued'),
+            syncAttempts: const Value(2),
+            syncError: const Value('Sin conexión con el servidor.'),
+          ),
+        );
+      },
+      validateItems: (db) async {
+        final report = await db.select(db.inspectionReports).getSingle();
+        expect(report.syncStatus, 'queued');
+        expect(report.syncAttempts, 2);
+        expect(report.syncError, 'Sin conexión con el servidor.');
+        expect(await db.select(db.inspectionSignoffs).get(), isEmpty);
+        expect(await db.select(db.inspectionSignoffFiles).get(), isEmpty);
+        expect(await db.select(db.inspectionConsents).get(), isEmpty);
       },
     );
   });

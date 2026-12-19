@@ -1,5 +1,7 @@
 import 'package:inmobarco_app/core/constants/inspection_checklist.dart';
+import 'package:inmobarco_app/core/constants/inspection_signoff.dart';
 import 'package:inmobarco_app/data/local/daos/inspection_dao.dart';
+import 'package:inmobarco_app/domain/models/inspection_signer.dart';
 
 var _fillSeq = 0;
 
@@ -60,4 +62,61 @@ Future<List<String>> fillChecklist(InspectionDao dao, String reportId) async {
   await dao.setService(reportId, InspectionService.water, true);
   await dao.setService(reportId, InspectionService.energy, true);
   return added;
+}
+
+/// Firmante válido para las pruebas.
+const testSigner = InspectionSignerInput(
+  fullName: 'Ana María Pérez',
+  documentType: InspectionDocumentType.cc,
+  documentNumber: '1.037.000.111',
+  phone: '+57 300 123 4567',
+  capacity: InspectionSignerCapacity.tenant,
+);
+
+/// Imagen de la firma o de la foto del firmante, ya "guardada".
+NewSignoffFile testSignoffFile(
+  String reportId,
+  String id,
+  InspectionSignoffFileRole role,
+) => NewSignoffFile(
+  id: id,
+  role: role,
+  localPath: 'inspections/$reportId/signoff/$id.jpg',
+  width: role == InspectionSignoffFileRole.signature ? 800 : 768,
+  height: role == InspectionSignoffFileRole.signature ? 300 : 1024,
+  sizeBytes: role == InspectionSignoffFileRole.signature ? 45210 : 150000,
+  sha256: 'b' * 64,
+);
+
+/// Cierra el inventario finalizado: sin firma ("no estuvo presente") o, con
+/// [signed], con [testSigner], su firma `sig-{reportId}` y, con [photo], su
+/// foto `pic-{reportId}`.
+Future<void> signOff(
+  InspectionDao dao,
+  String reportId, {
+  bool signed = false,
+  bool photo = false,
+}) async {
+  if (!signed) {
+    await dao.saveUnsigned(reportId, reason: InspectionUnsignedReason.absent);
+    return;
+  }
+  await dao.saveSignature(
+    reportId,
+    signer: testSigner,
+    signature: testSignoffFile(
+      reportId,
+      'sig-$reportId',
+      InspectionSignoffFileRole.signature,
+    ),
+    photo: photo
+        ? testSignoffFile(
+            reportId,
+            'pic-$reportId',
+            InspectionSignoffFileRole.photo,
+          )
+        : null,
+    consentVersion: 1,
+    tzOffsetMinutes: -300,
+  );
 }

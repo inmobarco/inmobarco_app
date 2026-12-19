@@ -1,13 +1,12 @@
 import 'package:drift/drift.dart';
 
-/// Tablas del inventario de inmuebles (esquema v4: checklist por sección,
-/// servicios del inmueble y estado de envío a la API).
+/// Tablas del inventario de inmuebles (esquema v5: checklist por sección,
+/// servicios del inmueble, estado de envío a la API y firma).
 ///
 /// Todas las fechas se guardan en UTC. Los ids son UUID v4 generados en el
-/// teléfono, para que la sincronización futura no tenga que reasignarlos.
-/// Las columnas de sincronización (`synced_at`, `upload_status`, `remote_key`…)
-/// existen desde la v1 pero no se usan todavía. Nombres y reglas siguen
-/// `docs/inspections/api_sincronizacion.md`.
+/// teléfono, para que la sincronización no tenga que reasignarlos. Nombres y
+/// reglas siguen `docs/inspections/api_sincronizacion.md` y
+/// `docs/inspections/api_firma.md`.
 
 @DataClassName('InspectionReport')
 @TableIndex(name: 'idx_inspection_reports_advisor', columns: {#advisorId})
@@ -207,4 +206,107 @@ class InspectionMediaItems extends Table {
   List<String> get customConstraints => [
     'CHECK ((item_id IS NOT NULL) + (shot_slot IS NOT NULL) <= 1)',
   ];
+}
+
+// Tablas de la v5: firma del inventario (`docs/inspections/api_firma.md`).
+
+/// Cierre del inventario: quién lo firmó o por qué no tiene firma. Una fila
+/// por inventario finalizado; sin fila, falta firmar. Se borra al reabrir:
+/// la firma vale para lo que se finalizó.
+@DataClassName('InspectionSignoff')
+class InspectionSignoffs extends Table {
+  TextColumn get reportId =>
+      text().references(InspectionReports, #id, onDelete: KeyAction.cascade)();
+
+  /// `InspectionUnsignedReason`. Null si hay firmante.
+  TextColumn get unsignedReason => text().nullable()();
+  TextColumn get unsignedNotes => text().withDefault(const Constant(''))();
+
+  // Firmante (null sin firma). Ya normalizados (`InspectionSignerInput`).
+  TextColumn get fullName => text().nullable()();
+
+  /// `InspectionDocumentType`.
+  TextColumn get documentType => text().nullable()();
+  TextColumn get documentNumber => text().nullable()();
+  TextColumn get phone => text().nullable()();
+
+  /// `InspectionSignerCapacity`.
+  TextColumn get capacity => text().nullable()();
+
+  /// Solo con `legal_representative`.
+  TextColumn get companyName => text().nullable()();
+  TextColumn get companyNit => text().nullable()();
+  DateTimeColumn get signedAt => dateTime().nullable()();
+  IntColumn get tzOffsetMinutes => integer().nullable()();
+  RealColumn get latitude => real().nullable()();
+  RealColumn get longitude => real().nullable()();
+  RealColumn get accuracyM => real().nullable()();
+
+  /// Versión del texto de autorización que se mostró.
+  IntColumn get consentVersion => integer().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {reportId};
+
+  /// O firmante o motivo, nunca los dos ni ninguno.
+  @override
+  List<String> get customConstraints => [
+    'CHECK ((unsigned_reason IS NULL) <> (full_name IS NULL))',
+  ];
+}
+
+/// Firma y foto del firmante: archivos JPEG que se suben con las fotos y se
+/// borran del teléfono al entregar.
+@DataClassName('InspectionSignoffFile')
+class InspectionSignoffFiles extends Table {
+  /// UUID que se envía a la API; también el nombre del archivo.
+  TextColumn get id => text()();
+  TextColumn get reportId => text().references(
+    InspectionSignoffs,
+    #reportId,
+    onDelete: KeyAction.cascade,
+  )();
+
+  /// `InspectionSignoffFileRole` (`signature` o `photo`).
+  TextColumn get role => text()();
+
+  /// `inspections/{report}/signoff/{id}.jpg`.
+  TextColumn get localPath => text()();
+  TextColumn get mime => text()();
+  IntColumn get width => integer()();
+  IntColumn get height => integer()();
+  IntColumn get sizeBytes => integer()();
+  TextColumn get sha256 => text()();
+
+  /// `InspectionUploadStatus`, igual que las fotos.
+  TextColumn get uploadStatus => text().withDefault(const Constant('local'))();
+  DateTimeColumn get uploadedAt => dateTime().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+    {reportId, role},
+  ];
+}
+
+/// Texto de la autorización de datos (`GET /inspections/consent/current`),
+/// guardado para poder firmar sin conexión.
+@DataClassName('InspectionConsent')
+class InspectionConsents extends Table {
+  IntColumn get version => integer()();
+  TextColumn get title => text()();
+
+  /// Párrafos separados por una línea en blanco.
+  TextColumn get body => text()();
+  DateTimeColumn get publishedAt => dateTime().nullable()();
+
+  /// Cuándo la trajo la app: la más reciente es la vigente.
+  DateTimeColumn get fetchedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {version};
 }

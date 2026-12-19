@@ -63,6 +63,7 @@ void main() {
     );
     await fillChecklist(dao, id);
     await dao.completeReport(id);
+    await signOff(dao, id);
     return id;
   }
 

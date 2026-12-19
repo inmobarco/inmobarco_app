@@ -3,9 +3,10 @@ import 'package:dio/dio.dart';
 import 'api_service.dart';
 import 'inspection_payload.dart';
 
-/// Los cuatro endpoints de inventarios de la API (secciones 3, 4, 6 y 7 de
-/// `docs/inspections/api_sincronizacion.md`). La subida a R2 no pasa por
-/// aquí: va directo a la URL firmada.
+/// Los endpoints de inventarios de la API (secciones 3, 4, 6 y 7 de
+/// `docs/inspections/api_sincronizacion.md`, y el texto de la autorización
+/// de `docs/inspections/api_firma.md`). La subida a R2 no pasa por aquí: va
+/// directo a la URL firmada.
 ///
 /// Cada error sale como [InspectionApiException] con su [InspectionApiError]
 /// ya decidido, para que quien sincroniza solo elija qué hacer. El 401 lo
@@ -68,6 +69,13 @@ class InspectionApiService {
   Future<InspectionSubmitResult> submit(String reportId) => _call(
     () => _dio.post<Object?>('/inspections/$reportId/submit'),
     InspectionSubmitResult.fromJson,
+  );
+
+  /// `GET /inspections/consent/current`: el texto de la autorización de
+  /// datos vigente.
+  Future<InspectionConsentText> fetchCurrentConsent() => _call(
+    () => _dio.get<Object?>('/inspections/consent/current'),
+    InspectionConsentText.fromJson,
   );
 
   static void _checkBatch(List<String> ids) {
@@ -407,14 +415,47 @@ class InspectionSubmitResult {
   const InspectionSubmitResult({
     required this.submittedAt,
     required this.totalMedia,
+    this.pdfStatus,
   });
 
   factory InspectionSubmitResult.fromJson(Map<String, dynamic> json) =>
       InspectionSubmitResult(
         submittedAt: DateTime.parse(json['submitted_at'] as String).toUtc(),
         totalMedia: json['total_media'] as int,
+        pdfStatus: json['pdf_status'] as String?,
       );
 
   final DateTime submittedAt;
   final int totalMedia;
+
+  /// `pending` mientras el servidor genera el PDF.
+  final String? pdfStatus;
+}
+
+/// Respuesta de `GET /inspections/consent/current`.
+class InspectionConsentText {
+  const InspectionConsentText({
+    required this.version,
+    required this.title,
+    required this.body,
+    this.publishedAt,
+  });
+
+  factory InspectionConsentText.fromJson(Map<String, dynamic> json) =>
+      InspectionConsentText(
+        version: json['version'] as int,
+        title: json['title'] as String,
+        body: json['body'] as String,
+        publishedAt: switch (json['published_at']) {
+          final String date => DateTime.parse(date).toUtc(),
+          _ => null,
+        },
+      );
+
+  final int version;
+  final String title;
+
+  /// Párrafos separados por `\n\n`.
+  final String body;
+  final DateTime? publishedAt;
 }

@@ -141,7 +141,10 @@ void main() {
       expect(media.discardedTemps, hasLength(1));
       gate.complete();
       await provider.waitUntilSaved(reportId);
-      expect(await dao.countPhotos(reportId), 100);
+      expect(
+        await dao.countPhotos(reportId),
+        InspectionConstants.maxPhotosPerReport,
+      );
     });
 
     test('a completed report refuses new shots', () async {
@@ -438,10 +441,10 @@ void main() {
   group('free space', () {
     const mb = 1024 * 1024;
 
-    test('starting an inventory needs 150 MB', () async {
-      storage.free = 149 * mb;
+    test('starting an inventory needs 200 MB', () async {
+      storage.free = 199 * mb;
       expect(await provider.hasSpaceToStart(), isFalse);
-      storage.free = 150 * mb;
+      storage.free = 200 * mb;
       expect(await provider.hasSpaceToStart(), isTrue);
     });
 
@@ -577,6 +580,20 @@ void main() {
           'Cocina: 1 daño sin nota, 1 daño sin foto.',
         );
       }
+    });
+
+    test('reopening deletes the signature files', () async {
+      await fillRequired();
+      await provider.complete(reportId);
+      await signOff(dao, reportId, signed: true, photo: true);
+
+      await provider.reopen(reportId);
+
+      expect(media.deletedFiles, [
+        'inspections/$reportId/signoff/sig-$reportId.jpg',
+        'inspections/$reportId/signoff/pic-$reportId.jpg',
+      ]);
+      expect(await dao.getSignoff(reportId), isNull);
     });
 
     test('checklist, access and service changes reach the database', () async {

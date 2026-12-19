@@ -57,8 +57,9 @@ class InspectionMediaSpec {
 class InspectionConstants {
   InspectionConstants._();
 
-  /// Fotos por inventario, sumando todas sus secciones.
-  static const int maxPhotosPerReport = 100;
+  /// Fotos por inventario, sumando todas sus secciones (sin la firma ni la
+  /// foto del firmante).
+  static const int maxPhotosPerReport = 150;
 
   /// Carpeta, dentro de los documentos de la app, donde viven las fotos:
   /// `inspections/{report_id}/{media_id}.jpg`.
@@ -68,9 +69,9 @@ class InspectionConstants {
   /// que aún no se comprimen. Sobreviven a un cierre forzado de la app.
   static const String incomingDir = 'incoming';
 
-  /// Espacio libre mínimo para empezar un inventario: 100 fotos ocupan unos
-  /// 30–70 MB, más el original de cada una mientras se comprime.
-  static const int minFreeBytesToStart = 150 * 1024 * 1024;
+  /// Espacio libre mínimo para empezar un inventario: 150 fotos ocupan unos
+  /// 45–105 MB, más el original de cada una mientras se comprime.
+  static const int minFreeBytesToStart = 200 * 1024 * 1024;
 
   /// Espacio libre mínimo para tomar una foto: el original de la cámara pesa
   /// hasta ~10 MB y convive un momento con su versión comprimida.

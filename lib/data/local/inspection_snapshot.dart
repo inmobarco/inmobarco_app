@@ -1,5 +1,6 @@
 import '../../core/constants/inspection_checklist.dart';
 import '../../core/constants/inspection_constants.dart';
+import '../../core/constants/inspection_signoff.dart';
 import 'app_database.dart';
 
 /// Foto con su sección y su etiqueta: la guardada si el inventario está
@@ -24,6 +25,8 @@ class InspectionSnapshot {
     required this.areas,
     required this.items,
     required this.photos,
+    this.signoff,
+    this.signoffFiles = const [],
   });
 
   final InspectionReport report;
@@ -36,6 +39,22 @@ class InspectionSnapshot {
 
   /// Por sección y posición, con su etiqueta.
   final List<InspectionPhoto> photos;
+
+  /// Firmante o motivo sin firma; null si falta firmar.
+  final InspectionSignoff? signoff;
+
+  /// Firma y, si la autorizó, foto del firmante.
+  final List<InspectionSignoffFile> signoffFiles;
+
+  /// Firmado, o con el motivo por el que no tiene firma: puede enviarse.
+  bool get isSignedOff => signoff != null;
+
+  InspectionSignoffFile? signoffFile(InspectionSignoffFileRole role) {
+    for (final file in signoffFiles) {
+      if (file.role == role.value) return file;
+    }
+    return null;
+  }
 
   bool get isDraft => report.status == InspectionStatus.draft;
 

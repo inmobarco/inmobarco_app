@@ -294,6 +294,7 @@ void main() {
         () => fillChecklist(h.dao, h.reportId),
       );
       await h.real(tester, () => h.provider.complete(h.reportId));
+      await h.real(tester, () => signOff(h.dao, h.reportId));
       return photos;
     }
 

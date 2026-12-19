@@ -54,8 +54,14 @@ void main() {
   });
 
   /// Finalizado, con [extraPhotos] fotos libres de más, sus archivos en
-  /// disco y "Enviar" tocado.
-  Future<String> queuedReport({int extraPhotos = 0, int advisorId = 7}) async {
+  /// disco y "Enviar" tocado. Sin firma ("no estuvo presente") o, con
+  /// [signed], firmado (con [signerPhoto], también con foto del firmante).
+  Future<String> queuedReport({
+    int extraPhotos = 0,
+    int advisorId = 7,
+    bool signed = false,
+    bool signerPhoto = false,
+  }) async {
     final id = await dao.createReport(
       advisorId: advisorId,
       reportType: InspectionReportType.moveIn,
@@ -66,11 +72,17 @@ void main() {
       await dao.insertPhoto(testPhoto(id, 'extra${++extraSeq}'));
     }
     await dao.completeReport(id);
+    await signOff(dao, id, signed: signed, photo: signerPhoto);
     await media.init();
-    for (final photo in await dao.getPhotos(id)) {
-      final file = media.fileFor(photo.media.localPath);
+    for (final (path, size) in [
+      for (final photo in await dao.getPhotos(id))
+        (photo.media.localPath, photo.media.sizeBytes),
+      for (final file in await dao.getSignoffFiles(id))
+        (file.localPath, file.sizeBytes),
+    ]) {
+      final file = media.fileFor(path);
       await file.parent.create(recursive: true);
-      await file.writeAsBytes(Uint8List(photo.media.sizeBytes));
+      await file.writeAsBytes(Uint8List(size));
     }
     await dao.queueForSend(id);
     return id;
@@ -139,6 +151,54 @@ void main() {
         (await dao.getPhotos(id)).map((p) => p.media.uploadStatus).toSet(),
         {InspectionUploadStatus.confirmed},
       );
+    });
+
+    test(
+      'the signature and the signer photo go last; then they go too',
+      () async {
+        final id = await queuedReport(signed: true, signerPhoto: true);
+        final photos = await photoCount(id);
+        final progress = <InspectionSendProgress>[];
+
+        expect(
+          await send(id, progress: progress),
+          InspectionSendResult.submitted,
+        );
+
+        final put = server.reports[id]!.lastPut;
+        final signer = put['signer'] as Map<String, dynamic>;
+        expect(signer['full_name'], 'Ana María Pérez');
+        expect(signer['document_number'], '1037000111');
+        expect(signer['phone'], '+573001234567');
+        expect(put.containsKey('unsigned_notes'), isFalse);
+        final uploads = [
+          for (final line in server.log)
+            if (line.startsWith('R2 ')) line.substring(3),
+        ];
+        expect(uploads, hasLength(photos + 2));
+        expect(uploads.sublist(photos), ['sig-$id', 'pic-$id']);
+        expect(server.r2['sig-$id'], 45210);
+        expect(server.r2['pic-$id'], 150000);
+        expect(progress.last.total, photos + 2);
+        expect(progress.last.confirmed, photos + 2);
+
+        expect(
+          {for (final f in await dao.getSignoffFiles(id)) f.uploadStatus},
+          {InspectionUploadStatus.confirmed},
+        );
+        // La firma y la foto se borran con el resto; los datos quedan.
+        expect(await folder(id).exists(), isFalse);
+        expect((await dao.getSignoff(id))!.fullName, 'Ana María Pérez');
+      },
+    );
+
+    test('without a signature the reason travels instead', () async {
+      final id = await queuedReport();
+      expect(await send(id), InspectionSendResult.submitted);
+      final put = server.reports[id]!.lastPut;
+      expect(put['signer'], isNull);
+      expect(put['unsigned_reason'], 'absent');
+      expect(put['unsigned_notes'], '');
     });
 
     test('photos go in batches of 20', () async {
@@ -326,6 +386,31 @@ void main() {
         'El servidor ve el inventario incompleto: secciones sin fotos: Sala, '
         'faltan los conteos de llaves y accesos.',
       );
+    });
+
+    test('the signature file missing on the phone', () async {
+      final id = await queuedReport(signed: true);
+      final file = (await dao.getSignoffFiles(id)).single;
+      await media.fileFor(file.localPath).delete();
+      expect(await send(id), InspectionSendResult.failed);
+      expect(
+        (await report(id)).syncError,
+        'Falta el archivo de la firma en el teléfono.',
+      );
+    });
+
+    test('a report queued before signing was asked for', () async {
+      final id = await queuedReport();
+      // Así queda un inventario en cola al actualizar a la v5.
+      await db.delete(db.inspectionSignoffs).go();
+      expect(await send(id), InspectionSendResult.failed);
+      final r = await report(id);
+      expect(r.syncStatus, InspectionSyncStatus.local);
+      expect(
+        r.syncError,
+        'Falta la firma del inventario o el motivo por el que no se firmó.',
+      );
+      expect(server.log, isEmpty);
     });
 
     test('a photo file missing on the phone', () async {

@@ -3,7 +3,9 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/constants/inspection_checklist.dart';
 import '../../../core/constants/inspection_constants.dart';
+import '../../../core/constants/inspection_signoff.dart';
 import '../../../domain/models/inspection_label.dart';
+import '../../../domain/models/inspection_signer.dart';
 import '../app_database.dart';
 import '../inspection_snapshot.dart';
 import '../tables/inspection_tables.dart';
@@ -36,6 +38,12 @@ enum InspectionError {
 
   /// Paso del envío sobre un inventario que no está en cola.
   notQueued,
+
+  /// "Enviar" sin firma ni motivo por el que no tiene firma.
+  notSignedOff,
+
+  /// Cambiar la firma de un inventario que ya está en cola de envío.
+  sendPending,
 }
 
 class InspectionException implements Exception {
@@ -57,10 +65,14 @@ class InspectionReportSummary {
     required this.report,
     required this.photoCount,
     required this.sizeBytes,
+    this.isSignedOff = false,
   });
 
   final InspectionReport report;
   final int photoCount;
+
+  /// Firmado o con el motivo por el que no tiene firma.
+  final bool isSignedOff;
 
   /// Lo que ocupan sus fotos en el teléfono: 0 si ya se entregó (sus
   /// fotos se borraron).
@@ -104,6 +116,27 @@ class NewInspectionPhoto {
   final int tzOffsetMinutes;
 }
 
+/// Firma o foto del firmante ya guardada en disco como JPEG.
+class NewSignoffFile {
+  const NewSignoffFile({
+    required this.id,
+    required this.role,
+    required this.localPath,
+    required this.width,
+    required this.height,
+    required this.sizeBytes,
+    required this.sha256,
+  });
+
+  final String id;
+  final InspectionSignoffFileRole role;
+  final String localPath;
+  final int width;
+  final int height;
+  final int sizeBytes;
+  final String sha256;
+}
+
 /// Consultas y transacciones del inventario.
 ///
 /// Las reglas de negocio (solo se edita un borrador, límite de fotos, qué
@@ -115,6 +148,8 @@ class NewInspectionPhoto {
     InspectionAreas,
     InspectionItems,
     InspectionMediaItems,
+    InspectionSignoffs,
+    InspectionSignoffFiles,
   ],
 )
 class InspectionDao extends DatabaseAccessor<AppDatabase>
@@ -140,6 +175,7 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
   Stream<List<InspectionReportSummary>> watchReports(int advisorId) {
     final photoCount = inspectionMediaItems.id.count();
     final sizeBytes = inspectionMediaItems.sizeBytes.sum();
+    final signedOff = inspectionSignoffs.reportId.isNotNull();
     final query =
         select(inspectionReports).join([
             leftOuterJoin(
@@ -147,8 +183,14 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
               inspectionMediaItems.reportId.equalsExp(inspectionReports.id),
               useColumns: false,
             ),
+            // A lo sumo una fila por inventario: no altera los conteos.
+            leftOuterJoin(
+              inspectionSignoffs,
+              inspectionSignoffs.reportId.equalsExp(inspectionReports.id),
+              useColumns: false,
+            ),
           ])
-          ..addColumns([photoCount, sizeBytes])
+          ..addColumns([photoCount, sizeBytes, signedOff])
           ..where(inspectionReports.advisorId.equals(advisorId))
           ..groupBy([inspectionReports.id])
           ..orderBy([OrderingTerm.desc(inspectionReports.createdAt)]);
@@ -162,6 +204,7 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
               sizeBytes: report.syncStatus == InspectionSyncStatus.submitted
                   ? 0
                   : row.read(sizeBytes) ?? 0,
+              isSignedOff: row.read(signedOff) ?? false,
             ),
       ],
     );
@@ -285,6 +328,8 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
           areas: await getAreas(reportId),
           items: await getItems(reportId),
           photos: await getPhotos(reportId),
+          signoff: await getSignoff(reportId),
+          signoffFiles: await getSignoffFiles(reportId),
         );
       });
 
@@ -296,8 +341,21 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
       inspectionAreas,
       inspectionItems,
       inspectionMediaItems,
+      inspectionSignoffs,
+      inspectionSignoffFiles,
     },
   ).watch().asyncMap((_) => getSnapshot(reportId));
+
+  Future<InspectionSignoff?> getSignoff(String reportId) => (select(
+    inspectionSignoffs,
+  )..where((s) => s.reportId.equals(reportId))).getSingleOrNull();
+
+  /// Firma primero, luego la foto.
+  Future<List<InspectionSignoffFile>> getSignoffFiles(String reportId) =>
+      (select(inspectionSignoffFiles)
+            ..where((f) => f.reportId.equals(reportId))
+            ..orderBy([(f) => OrderingTerm.desc(f.role)]))
+          .get();
 
   // ---------------------------------------------------------------------------
   // Inventario
@@ -559,7 +617,10 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
   /// Las etiquetas vuelven a calcularse hasta el próximo "Finalizar". Si el
   /// servidor ya tenía una versión, queda `local` para enviarla de nuevo
   /// (el `PUT` la reemplaza).
-  Future<void> reopenReport(String reportId) => transaction(() async {
+  ///
+  /// La firma se pierde: valía para lo que se había finalizado. Retorna las
+  /// rutas de sus archivos para que quien llama los borre.
+  Future<List<String>> reopenReport(String reportId) => transaction(() async {
     final report = await getReport(reportId);
     if (report == null) {
       throw const InspectionException(InspectionError.notFound);
@@ -593,7 +654,135 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
       ),
     );
     await ensureChecklist(reportId);
+    return _deleteSignoff(reportId);
   });
+
+  // ---------------------------------------------------------------------------
+  // Firma
+  // ---------------------------------------------------------------------------
+
+  /// Guarda la firma de un inventario finalizado y sin enviar, con
+  /// `signed_at` = ahora. [signer] debe cumplir
+  /// [InspectionSignerInput.errors]; se guarda normalizado. Reemplaza una
+  /// firma o un motivo anterior y retorna las rutas de sus archivos para
+  /// borrarlos.
+  Future<List<String>> saveSignature(
+    String reportId, {
+    required InspectionSignerInput signer,
+    required NewSignoffFile signature,
+    NewSignoffFile? photo,
+    required int consentVersion,
+    required int tzOffsetMinutes,
+    double? latitude,
+    double? longitude,
+    double? accuracyM,
+  }) {
+    final data = signer.normalized();
+    final errors = data.errors();
+    if (errors.isNotEmpty) {
+      throw ArgumentError.value(errors.values.join(' '), 'signer');
+    }
+    if (signature.role != InspectionSignoffFileRole.signature ||
+        (photo != null && photo.role != InspectionSignoffFileRole.photo)) {
+      throw ArgumentError('Signoff files with the wrong role');
+    }
+    return transaction(() async {
+      await _requireSignable(reportId);
+      final old = await _deleteSignoff(reportId);
+      final now = _now();
+      await into(inspectionSignoffs).insert(
+        InspectionSignoffsCompanion.insert(
+          reportId: reportId,
+          fullName: Value(data.fullName),
+          documentType: Value(data.documentType!.value),
+          documentNumber: Value(data.documentNumber),
+          phone: Value(data.phone),
+          capacity: Value(data.capacity!.value),
+          companyName: Value(data.companyName),
+          companyNit: Value(data.companyNit),
+          signedAt: Value(now),
+          tzOffsetMinutes: Value(tzOffsetMinutes),
+          latitude: Value(latitude),
+          longitude: Value(longitude),
+          accuracyM: Value(accuracyM),
+          consentVersion: Value(consentVersion),
+          createdAt: now,
+        ),
+      );
+      for (final file in [signature, ?photo]) {
+        await into(inspectionSignoffFiles).insert(
+          InspectionSignoffFilesCompanion.insert(
+            id: file.id,
+            reportId: reportId,
+            role: file.role.value,
+            localPath: file.localPath,
+            mime: InspectionMediaSpec.mime,
+            width: file.width,
+            height: file.height,
+            sizeBytes: file.sizeBytes,
+            sha256: file.sha256,
+            createdAt: now,
+          ),
+        );
+      }
+      return old;
+    });
+  }
+
+  /// El inventario va sin firma por [reason]. Reemplaza una firma anterior y
+  /// retorna las rutas de sus archivos para borrarlos.
+  Future<List<String>> saveUnsigned(
+    String reportId, {
+    required InspectionUnsignedReason reason,
+    String notes = '',
+  }) {
+    final trimmed = notes.trim();
+    if (trimmed.length > InspectionSignoffLimits.unsignedNotesMax) {
+      throw ArgumentError.value(trimmed.length, 'notes', 'too long');
+    }
+    return transaction(() async {
+      await _requireSignable(reportId);
+      final old = await _deleteSignoff(reportId);
+      await into(inspectionSignoffs).insert(
+        InspectionSignoffsCompanion.insert(
+          reportId: reportId,
+          unsignedReason: Value(reason.value),
+          unsignedNotes: Value(trimmed),
+          createdAt: _now(),
+        ),
+      );
+      return old;
+    });
+  }
+
+  /// Finalizado, sin entregar y fuera de la cola: la firma solo cambia antes
+  /// de "Enviar" (o después de un error que sacó el inventario de la cola).
+  Future<void> _requireSignable(String reportId) async {
+    final report = await getReport(reportId);
+    if (report == null) {
+      throw const InspectionException(InspectionError.notFound);
+    }
+    if (report.status != InspectionStatus.completed) {
+      throw const InspectionException(InspectionError.notCompleted);
+    }
+    if (InspectionSyncStatus.isFinal(report.syncStatus)) {
+      throw const InspectionException(InspectionError.alreadySynced);
+    }
+    if (InspectionSyncStatus.isPending(report.syncStatus)) {
+      throw const InspectionException(InspectionError.sendPending);
+    }
+  }
+
+  /// Borra la firma (sus archivos en cascada) y retorna sus rutas.
+  Future<List<String>> _deleteSignoff(String reportId) async {
+    final paths = [
+      for (final file in await getSignoffFiles(reportId)) file.localPath,
+    ];
+    await (delete(
+      inspectionSignoffs,
+    )..where((s) => s.reportId.equals(reportId))).go();
+    return paths;
+  }
 
   // ---------------------------------------------------------------------------
   // Envío a la API (etapa 4)
@@ -636,8 +825,9 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
 
   /// "Enviar": pone en cola un inventario finalizado y sin entregar. Borra
   /// el error y los intentos para que salga ya. Si ya estaba a medio enviar,
-  /// sigue desde ahí. Lanza [InspectionError.notCompleted] si es borrador y
-  /// [InspectionError.alreadySynced] si ya se entregó.
+  /// sigue desde ahí. Lanza [InspectionError.notCompleted] si es borrador,
+  /// [InspectionError.alreadySynced] si ya se entregó y
+  /// [InspectionError.notSignedOff] si falta firmarlo.
   Future<void> queueForSend(String reportId) => transaction(() async {
     final report = await getReport(reportId);
     if (report == null) {
@@ -648,6 +838,9 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
     }
     if (InspectionSyncStatus.isFinal(report.syncStatus)) {
       throw const InspectionException(InspectionError.alreadySynced);
+    }
+    if (await getSignoff(reportId) == null) {
+      throw const InspectionException(InspectionError.notSignedOff);
     }
     await (update(
       inspectionReports,
@@ -712,6 +905,16 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
           m.uploadStatus.equals(InspectionUploadStatus.local),
       now,
     );
+    await _setSignoffFilesStatus(
+      (f) => f.reportId.equals(reportId) & f.id.isIn(pending),
+      confirmed: false,
+      now: now,
+    );
+    await _setSignoffFilesStatus(
+      (f) => f.reportId.equals(reportId) & f.id.isNotIn(pending),
+      confirmed: true,
+      now: now,
+    );
     await _writeSync(
       reportId,
       InspectionReportsCompanion(
@@ -727,13 +930,19 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
       transaction(() async {
         await _requireSyncable(reportId);
         final ids = mediaIds.toSet();
+        final now = _now();
         await _confirmMedia(
           reportId,
           (m) =>
               m.reportId.equals(reportId) &
               m.id.isIn(ids) &
               m.uploadStatus.equals(InspectionUploadStatus.local),
-          _now(),
+          now,
+        );
+        await _setSignoffFilesStatus(
+          (f) => f.reportId.equals(reportId) & f.id.isIn(ids),
+          confirmed: true,
+          now: now,
         );
         await _writeSync(reportId, const InspectionReportsCompanion());
       });
@@ -744,14 +953,20 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
       transaction(() async {
         await _requireSyncable(reportId);
         final ids = mediaIds.toSet();
+        final now = _now();
         await (update(
           inspectionMediaItems,
         )..where((m) => m.reportId.equals(reportId) & m.id.isIn(ids))).write(
           InspectionMediaItemsCompanion(
             uploadStatus: const Value(InspectionUploadStatus.local),
             uploadedAt: const Value(null),
-            updatedAt: Value(_now()),
+            updatedAt: Value(now),
           ),
+        );
+        await _setSignoffFilesStatus(
+          (f) => f.reportId.equals(reportId) & f.id.isIn(ids),
+          confirmed: false,
+          now: now,
         );
       });
 
@@ -766,6 +981,13 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
               m.reportId.equals(reportId) &
               m.uploadStatus.equals(InspectionUploadStatus.local),
           now,
+        );
+        await _setSignoffFilesStatus(
+          (f) =>
+              f.reportId.equals(reportId) &
+              f.uploadStatus.equals(InspectionUploadStatus.local),
+          confirmed: true,
+          now: now,
         );
         await _writeSync(
           reportId,
@@ -835,6 +1057,21 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
       uploadStatus: const Value(InspectionUploadStatus.confirmed),
       uploadedAt: Value(now),
       updatedAt: Value(now),
+    ),
+  );
+
+  Future<void> _setSignoffFilesStatus(
+    Expression<bool> Function($InspectionSignoffFilesTable f) filter, {
+    required bool confirmed,
+    required DateTime now,
+  }) => (update(inspectionSignoffFiles)..where(filter)).write(
+    InspectionSignoffFilesCompanion(
+      uploadStatus: Value(
+        confirmed
+            ? InspectionUploadStatus.confirmed
+            : InspectionUploadStatus.local,
+      ),
+      uploadedAt: Value(confirmed ? now : null),
     ),
   );
 

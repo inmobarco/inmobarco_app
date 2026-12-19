@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import '../../core/constants/inspection_constants.dart';
+import '../../core/constants/inspection_signoff.dart';
 import '../local/app_database.dart';
 import '../local/daos/inspection_dao.dart';
 import 'inspection_api_service.dart';
@@ -43,8 +44,10 @@ class InspectionSendProgress {
 
 /// Envía un inventario siguiendo el flujo de la sección 2 de
 /// `docs/inspections/api_sincronizacion.md`: `PUT`, fotos por lotes
-/// (`upload-urls`, subida a R2, `confirm`) y `submit`. Al entregarlo borra
-/// sus fotos del teléfono.
+/// (`upload-urls`, subida a R2, `confirm`) y `submit`. La firma y la foto
+/// del firmante viajan como una foto más (`docs/inspections/api_firma.md`).
+/// Al entregarlo borra del teléfono sus fotos, la firma y la foto del
+/// firmante.
 ///
 /// Cada paso se puede repetir: si algo se corta, el siguiente intento
 /// empieza otra vez por el `PUT` y el servidor dice qué falta.
@@ -155,6 +158,12 @@ class InspectionSender {
         return InspectionSendResult.skipped;
       }
       final snapshot = (await _dao.getSnapshot(run.reportId))!;
+      if (!snapshot.isSignedOff) {
+        // Quedó en cola antes de que la app pidiera firma (v5).
+        throw const _Failure(
+          'Falta la firma del inventario o el motivo por el que no se firmó.',
+        );
+      }
       final payload = InspectionPayload.fromSnapshot(snapshot);
       if (!payload.fitsLimit) {
         throw const _Failure(
@@ -164,7 +173,17 @@ class InspectionSender {
       }
       final files = {
         for (final photo in snapshot.photos)
-          photo.media.id: (path: photo.media.localPath, label: photo.label),
+          photo.media.id: (
+            path: photo.media.localPath,
+            description: 'la foto ${photo.label}',
+          ),
+        for (final file in snapshot.signoffFiles)
+          file.id: (
+            path: file.localPath,
+            description:
+                InspectionSignoffFileRole.fromValue(file.role)?.description ??
+                'la firma',
+          ),
       };
 
       try {
@@ -216,7 +235,7 @@ class InspectionSender {
     InspectionApiService api,
     _Run run,
     LinkedHashSet<String> pending,
-    Map<String, ({String path, String label})> files,
+    Map<String, ({String path, String description})> files,
   ) async {
     var stalls = 0;
     while (pending.isNotEmpty) {
@@ -246,7 +265,7 @@ class InspectionSender {
           final local = _media.fileFor(file.path);
           if (!await local.exists()) {
             throw _Failure(
-              'Falta el archivo de la foto ${file.label} en el teléfono.',
+              'Falta el archivo de ${file.description} en el teléfono.',
             );
           }
           try {
@@ -293,7 +312,8 @@ class InspectionSender {
     run.report(pending);
   }
 
-  /// `submit`, marcarlo entregado y borrar sus fotos del teléfono.
+  /// `submit`, marcarlo entregado y borrar del teléfono sus fotos, la firma
+  /// y la foto del firmante (están en la misma carpeta).
   Future<InspectionSendResult> _finish(
     InspectionApiService api,
     String reportId,

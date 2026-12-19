@@ -30,7 +30,7 @@ class InspectionPhotoTile extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              // Miniatura decodificada a 300 px: 100 fotos de 2048 px a
+              // Miniatura decodificada a 300 px: 150 fotos de 2048 px a
               // tamaño completo agotarían la memoria.
               if (provider.isReady)
                 Image.file(

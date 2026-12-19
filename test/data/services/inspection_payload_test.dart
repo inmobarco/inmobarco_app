@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inmobarco_app/core/constants/inspection_checklist.dart';
 import 'package:inmobarco_app/core/constants/inspection_constants.dart';
+import 'package:inmobarco_app/core/constants/inspection_signoff.dart';
 import 'package:inmobarco_app/data/local/app_database.dart';
 import 'package:inmobarco_app/data/local/daos/inspection_dao.dart';
 import 'package:inmobarco_app/data/services/inspection_payload.dart';
@@ -45,6 +46,7 @@ void main() {
     await dao.updateItemNotes(meson.id, 'Mesón rayado');
     await dao.insertPhoto(testPhoto(id, 'damage', itemId: meson.id));
     await dao.completeReport(id);
+    await signOff(dao, id);
     return id;
   }
 
@@ -172,5 +174,75 @@ void main() {
       () async => InspectionPayload.fromSnapshot((await dao.getSnapshot(id))!),
       throwsStateError,
     );
+  });
+
+  group('signoff', () {
+    test('without a signer: the reason and its notes', () async {
+      final id = await completedReport();
+      await dao.saveUnsigned(
+        id,
+        reason: InspectionUnsignedReason.refused,
+        notes: 'Lo revisa con su abogado',
+      );
+      final payload = await payloadOf(id);
+      expect(payload.json['signer'], isNull);
+      expect(payload.json['unsigned_reason'], 'refused');
+      expect(payload.json['unsigned_notes'], 'Lo revisa con su abogado');
+      expect(payload.signoffFileIds, isEmpty);
+      expect(payload.mediaIds, isNot(contains(startsWith('sig'))));
+    });
+
+    test(
+      'with a signer: its data and images, without unsigned_notes',
+      () async {
+        final id = await completedReport();
+        await signOff(dao, id, signed: true, photo: true);
+        final payload = await payloadOf(id);
+        final json = payload.json;
+
+        expect(json['unsigned_reason'], isNull);
+        expect(json.containsKey('unsigned_notes'), isFalse);
+        final signer = json['signer'] as Map<String, dynamic>;
+        expect(signer, containsPair('full_name', 'Ana María Pérez'));
+        expect(signer, containsPair('document_type', 'CC'));
+        expect(signer, containsPair('document_number', '1037000111'));
+        expect(signer, containsPair('phone', '+573001234567'));
+        expect(signer, containsPair('capacity', 'tenant'));
+        expect(signer, containsPair('company_name', null));
+        expect(signer, containsPair('company_nit', null));
+        expect(signer, containsPair('tz_offset_minutes', -300));
+        expect(signer, containsPair('consent_version', 1));
+        expect(signer['signed_at'], endsWith('Z'));
+        expect(signer['signature'], {
+          'id': 'sig-$id',
+          'mime': 'image/jpeg',
+          'width': 800,
+          'height': 300,
+          'size_bytes': 45210,
+          'sha256': 'b' * 64,
+        });
+        expect((signer['photo'] as Map)['id'], 'pic-$id');
+        expect(payload.signoffFileIds, ['sig-$id', 'pic-$id']);
+      },
+    );
+
+    test('a signer without photo sends photo null', () async {
+      final id = await completedReport();
+      await signOff(dao, id, signed: true);
+      final signer = (await payloadOf(id)).json['signer'] as Map;
+      expect(signer.containsKey('photo'), isTrue);
+      expect(signer['photo'], isNull);
+    });
+
+    test('a report not signed off cannot be sent', () async {
+      final id = await completedReport();
+      await dao.reopenReport(id);
+      await dao.completeReport(id);
+      expect(
+        () async =>
+            InspectionPayload.fromSnapshot((await dao.getSnapshot(id))!),
+        throwsStateError,
+      );
+    });
   });
 }

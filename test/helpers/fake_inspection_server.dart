@@ -5,8 +5,15 @@ import 'package:dio/dio.dart';
 
 /// Un inventario tal como lo guarda el servidor falso.
 class FakeServerReport {
-  /// Id de la foto → `size_bytes` del último `PUT`, en orden.
+  /// Id de la foto → `size_bytes` del último `PUT`, en orden. Al final, la
+  /// firma y la foto del firmante.
   final media = <String, int>{};
+
+  /// Fotos del inventario (sin la firma): lo que cuenta `total_media`.
+  int photoCount = 0;
+
+  /// El último cuerpo del `PUT`.
+  Map<String, dynamic> lastPut = const {};
   final confirmed = <String>{};
   int revision = 0;
   String status = 'receiving';
@@ -18,8 +25,9 @@ class FakeServerReport {
 }
 
 /// API de inventarios y R2 en memoria, con las reglas de
-/// `docs/inspections/api_sincronizacion.md`. Sirve a la vez al Dio de la API
-/// (`https://api.test`) y al de las subidas (`https://r2.test`).
+/// `docs/inspections/api_sincronizacion.md` y `docs/inspections/api_firma.md`.
+/// Sirve a la vez al Dio de la API (`https://api.test`) y al de las subidas
+/// (`https://r2.test`).
 class FakeInspectionServer implements HttpClientAdapter {
   final reports = <String, FakeServerReport>{};
 
@@ -94,6 +102,14 @@ class FakeInspectionServer implements HttpClientAdapter {
     if (force != null) return force();
 
     final body = bytes.isEmpty ? null : jsonDecode(utf8.decode(bytes));
+    if (route == 'GET /inspections/consent/current') {
+      return json(200, {
+        'version': 1,
+        'title': 'Autorización de tratamiento de datos',
+        'body': 'Primer párrafo.\n\nSegundo párrafo.',
+        'published_at': '2026-12-19T12:00:00Z',
+      });
+    }
     final segments = uri.pathSegments; // inspections, {id}, …
     final reportId = segments[1];
     final report = reports[reportId];
@@ -124,11 +140,37 @@ class FakeInspectionServer implements HttpClientAdapter {
         'detail': 'El inventario ya fue entregado y no se puede modificar',
       });
     }
+    final signer = body['signer'] as Map<String, dynamic>?;
+    if (signer == null && body['unsigned_reason'] == null) {
+      return json(400, {'detail': 'Falta el motivo por el que no hay firma'});
+    }
+    if (signer != null &&
+        (body['unsigned_reason'] != null ||
+            body.containsKey('unsigned_notes'))) {
+      return json(422, {
+        'detail': [
+          {
+            'loc': ['body'],
+            'msg': 'signer con unsigned_reason o unsigned_notes',
+            'type': 'value_error',
+          },
+        ],
+      });
+    }
     final report = existing ?? FakeServerReport();
+    final photos = (body['media'] as List).cast<Map>();
     final sizes = {
-      for (final m in (body['media'] as List).cast<Map>())
-        m['id'] as String: m['size_bytes'] as int,
+      for (final m in photos) m['id'] as String: m['size_bytes'] as int,
+      if (signer != null)
+        for (final key in ['signature', 'photo'])
+          if (signer[key] case {
+            'id': final String id,
+            'size_bytes': final int size,
+          })
+            id: size,
     };
+    report.photoCount = photos.length;
+    report.lastPut = body;
     // Una foto conserva su estado si no cambia su tamaño.
     report.confirmed.removeWhere((id) => sizes[id] != report.media[id]);
     report.media
@@ -140,8 +182,10 @@ class FakeInspectionServer implements HttpClientAdapter {
       'report_id': reportId,
       'status': 'receiving',
       'revision': report.revision,
-      'total_media': report.media.length,
-      'confirmed_media': report.confirmed.length,
+      'total_media': report.photoCount,
+      'confirmed_media': report.confirmed
+          .where((id) => report.media.keys.take(report.photoCount).contains(id))
+          .length,
       'pending_media_ids': report.pending,
     });
   }
@@ -222,7 +266,8 @@ class FakeInspectionServer implements HttpClientAdapter {
       'report_id': reportId,
       'status': 'submitted',
       'submitted_at': '2026-12-10T15:41:02Z',
-      'total_media': report.media.length,
+      'total_media': report.photoCount,
+      'pdf_status': 'pending',
     });
   }
 
