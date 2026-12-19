@@ -27,4 +27,10 @@ class FakeInspectionConsent implements InspectionConsentService {
     if (server != null) saved = server;
     return saved;
   }
+
+  @override
+  void startListening() {}
+
+  @override
+  void stopListening() {}
 }

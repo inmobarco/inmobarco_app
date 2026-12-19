@@ -86,6 +86,12 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
       // abierta.
       await _provider.resumePending(widget.reportId);
       await _loadOrphans();
+      // Firmas que no llegaron a guardarse o que no se pudieron borrar.
+      try {
+        await _provider.cleanSignoffOrphans(widget.reportId);
+      } catch (e) {
+        debugPrint('⚠️ No se pudieron limpiar los archivos de la firma: $e');
+      }
     });
   }
 

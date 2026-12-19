@@ -484,6 +484,26 @@ class InspectionMediaService {
     ];
   }
 
+  /// Rutas relativas de los archivos de `inspections/{report_id}/signoff/`
+  /// (la firma y la foto del firmante), que [listReportFiles] no incluye.
+  Future<List<String>> listSignoffFiles(String reportId) async {
+    await init();
+    final dir = Directory(
+      p.join(_reportDir(reportId).path, InspectionSignoffLimits.dir),
+    );
+    if (!await dir.exists()) return const [];
+    return [
+      await for (final entity in dir.list())
+        if (entity is File)
+          p.posix.join(
+            InspectionConstants.mediaRootDir,
+            reportId,
+            InspectionSignoffLimits.dir,
+            p.basename(entity.path),
+          ),
+    ];
+  }
+
   static Future<void> _deleteQuietly(File file) async {
     try {
       if (await file.exists()) await file.delete();

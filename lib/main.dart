@@ -191,10 +191,20 @@ class InmobarcoApp extends StatelessWidget {
           ),
         ),
         Provider(
-          create: (context) => InspectionConsentService(
-            appDatabase.inspectionConsentDao,
-            api: InspectionApiService.create,
-          ),
+          // No es perezoso: trae la autorización al arrancar y al iniciar
+          // sesión, para poder firmar luego sin conexión.
+          lazy: false,
+          create: (context) {
+            final auth = context.read<AuthProvider>();
+            return InspectionConsentService(
+              appDatabase.inspectionConsentDao,
+              api: InspectionApiService.create,
+              hasSession: ApiService.hasSession,
+              sessionChanges: auth,
+              isLoggedIn: () => auth.user != null,
+            )..startListening();
+          },
+          dispose: (_, service) => service.stopListening(),
         ),
         ChangeNotifierProvider(
           // No es perezoso: revisa la cola de envío al arrancar.

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -107,9 +108,16 @@ class FakeInspectionMedia implements InspectionMediaService {
   /// Fotos del firmante procesadas: su ruta de origen.
   final signerPhotos = <String>[];
 
+  /// Si no es null, [saveSignature] espera a que se complete.
+  Completer<void>? signatureGate;
+
+  /// Lo que devuelve [listSignoffFiles].
+  List<String> signoffFilesOnDisk = const [];
+
   @override
   Future<ProcessedPhoto> saveSignature(String reportId, Uint8List png) async {
     signatures.add(png);
+    await signatureGate?.future;
     final id = 'signature${++_seq}';
     return ProcessedPhoto(
       id: id,
@@ -151,6 +159,10 @@ class FakeInspectionMedia implements InspectionMediaService {
 
   @override
   Future<List<String>> listReportFiles(String reportId) async => filesOnDisk;
+
+  @override
+  Future<List<String>> listSignoffFiles(String reportId) async =>
+      signoffFilesOnDisk;
 }
 
 /// Espacio libre fijo.

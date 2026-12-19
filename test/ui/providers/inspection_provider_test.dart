@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -594,6 +595,41 @@ void main() {
         'inspections/$reportId/signoff/pic-$reportId.jpg',
       ]);
       expect(await dao.getSignoff(reportId), isNull);
+    });
+
+    test('signoff files no signature uses are deleted', () async {
+      await fillRequired();
+      await provider.complete(reportId);
+      await signOff(dao, reportId, signed: true);
+      final dir = 'inspections/$reportId/signoff';
+      media.signoffFilesOnDisk = [
+        '$dir/sig-$reportId.jpg',
+        '$dir/old.jpg',
+        '$dir/unsaved.jpg',
+      ];
+
+      expect(await provider.cleanSignoffOrphans(reportId), 2);
+      expect(media.deletedFiles, ['$dir/old.jpg', '$dir/unsaved.jpg']);
+    });
+
+    test('a signature being saved is not an orphan', () async {
+      await fillRequired();
+      await provider.complete(reportId);
+      final gate = media.signatureGate = Completer<void>();
+      final signing = provider.signReport(
+        reportId,
+        signer: testSigner,
+        signaturePng: Uint8List(8),
+        consentVersion: 1,
+      );
+      await pumpEventQueue();
+      media.signoffFilesOnDisk = ['inspections/$reportId/signoff/new.jpg'];
+
+      expect(await provider.cleanSignoffOrphans(reportId), 0);
+      gate.complete();
+      await signing;
+      expect(media.deletedFiles, isEmpty);
+      expect(await dao.getSignoff(reportId), isNotNull);
     });
 
     test('checklist, access and service changes reach the database', () async {

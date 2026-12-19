@@ -50,6 +50,10 @@ class InspectionProvider extends ChangeNotifier {
   final DeviceStorage _storage;
 
   final _queue = <PendingShot>[];
+
+  /// Inventarios cuya firma se está guardando: sus archivos nuevos aún no
+  /// tienen fila, y [cleanSignoffOrphans] no debe tocarlos.
+  final _signing = <String>{};
   final _queuedIds = <String>{};
   PendingShot? _current;
   Future<void>? _worker;
@@ -104,6 +108,28 @@ class InspectionProvider extends ChangeNotifier {
 
   Future<void> deleteOrphanFile(String relativePath) =>
       _media.deleteFile(relativePath);
+
+  /// Borra los archivos de `signoff/` que ninguna firma guardada usa: los de
+  /// una firma que no llegó a guardarse (la app se cerró antes) o los de una
+  /// anterior que no se pudieron borrar. No se muestran: no son fotos.
+  /// Retorna cuántos borró.
+  Future<int> cleanSignoffOrphans(String reportId) async {
+    if (_signing.contains(reportId)) return 0;
+    final files = await _media.listSignoffFiles(reportId);
+    if (files.isEmpty) return 0;
+    final known = {
+      for (final file in await _dao.getSignoffFiles(reportId)) file.localPath,
+    };
+    // Pudo empezar a firmarse mientras se leía la carpeta.
+    if (_signing.contains(reportId)) return 0;
+    var deleted = 0;
+    for (final path in files) {
+      if (known.contains(path)) continue;
+      await _media.deleteFile(path);
+      deleted++;
+    }
+    return deleted;
+  }
 
   // ---------------------------------------------------------------------------
   // Espacio libre
@@ -216,6 +242,7 @@ class InspectionProvider extends ChangeNotifier {
     required int consentVersion,
   }) async {
     final created = <String>[];
+    _signing.add(reportId);
     try {
       final signature = await _media.saveSignature(reportId, signaturePng);
       created.add(signature.relativePath);
@@ -244,6 +271,7 @@ class InspectionProvider extends ChangeNotifier {
         await _media.deleteFile(path);
       }
       if (photoPath != null) await _media.discardTemp(photoPath);
+      _signing.remove(reportId);
     }
   }
 
