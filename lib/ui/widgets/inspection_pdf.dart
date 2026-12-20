@@ -36,7 +36,7 @@ String inspectionPdfErrorMessage(Object error) => switch (error) {
   InspectionApiException(error: InspectionApiError.notSubmitted) =>
     'El servidor aún no tiene el inventario como entregado.',
   InspectionApiException(error: InspectionApiError.withdrawn) =>
-    'La oficina dio de baja este inventario.',
+    'La oficina dio de baja o eliminó este inventario.',
   InspectionApiException(error: InspectionApiError.notFound) =>
     'El servidor no reconoce este inventario como tuyo.',
   InspectionApiException(error: InspectionApiError.unauthorized) =>

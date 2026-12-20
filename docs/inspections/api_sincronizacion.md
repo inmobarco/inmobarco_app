@@ -195,7 +195,7 @@ Sin los campos del checklist (`checklist_version`, conteos, `access_notes`, serv
 | 400 | `{"message": "El checklist tiene errores", "errors": ["Cocina: el elemento meson en estado poor necesita una nota…", …]}` | Mostrar los errores o corregirlos; la app debería validarlos antes de finalizar |
 | 404 | `"Inventario no encontrado"` | El inventario es de otro usuario |
 | 409 | `"El inventario ya fue entregado y no se puede modificar"` | Ya está entregado. Probablemente se perdió la respuesta del `submit`: llamar `submit`, que responde 200 con `submitted_at`, y marcarlo sincronizado |
-| 409 | `"El inventario fue dado de baja"` | La oficina lo dio de baja; dejar de sincronizarlo |
+| 409 | `"El inventario fue dado de baja"` | La oficina lo dio de baja o lo eliminó; dejar de sincronizarlo |
 | 413 | `"El inventario supera 512 KB"` | No debería pasar con 100 fotos |
 | 422 | lista de FastAPI | Error de forma; registrarlo |
 
@@ -300,7 +300,7 @@ Si el inventario ya estaba entregado, responde 200 con los mismos datos, así qu
 | 409 | `{"message": "Faltan fotos por subir", "pending_media_ids": [...]}` | Volver al paso 2 con esas fotos |
 | 400 | `{"message": "El inventario está incompleto", "areas": [...], "items": [...], "access": [...], "general_missing": false}` | Mostrarle al asesor lo que falta (ver abajo) |
 | 404 | `"Inventario no encontrado"` | |
-| 409 | `"El inventario fue dado de baja"` | Dejar de sincronizar |
+| 409 | `"El inventario fue dado de baja"` | La oficina lo dio de baja o lo eliminó; dejar de sincronizar |
 
 Cada campo del 400 lista algo que falta:
 

@@ -149,7 +149,8 @@ enum InspectionApiError {
   /// `submit`). Llamar `submit` y marcarlo entregado.
   alreadySubmitted,
 
-  /// 409: la oficina lo dio de baja. Dejar de sincronizarlo.
+  /// 409 "El inventario fue dado de baja": la oficina lo dio de baja o lo
+  /// eliminó. Dejar de sincronizarlo.
   withdrawn,
 
   /// 409 de `submit`: faltan fotos ([InspectionApiException.mediaIds]).

@@ -998,7 +998,7 @@ class InspectionDao extends DatabaseAccessor<AppDatabase>
         );
       });
 
-  /// La oficina lo dio de baja (409): no se vuelve a enviar.
+  /// La oficina lo dio de baja o lo eliminó (409): no se vuelve a enviar.
   Future<void> markWithdrawn(String reportId) => transaction(() async {
     await _requireSyncable(reportId);
     await _writeSync(

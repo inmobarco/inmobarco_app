@@ -18,7 +18,7 @@ enum InspectionSendResult {
   /// Entregado; sus fotos ya se borraron del teléfono.
   submitted,
 
-  /// La oficina lo dio de baja: no se envía más.
+  /// La oficina lo dio de baja o lo eliminó: no se envía más.
   withdrawn,
 
   /// Falló algo que puede arreglarse solo (red, servidor): sigue en cola.
@@ -364,7 +364,8 @@ class InspectionSender {
     InspectionApiError.invalidData =>
       'El servidor rechazó los datos: ${e.message}',
     InspectionApiError.alreadySubmitted => 'El inventario ya estaba entregado.',
-    InspectionApiError.withdrawn => 'La oficina dio de baja el inventario.',
+    InspectionApiError.withdrawn =>
+      'La oficina dio de baja o eliminó el inventario.',
     InspectionApiError.unauthorized => 'La sesión terminó.',
     InspectionApiError.officeOnly => 'Solo la oficina puede hacer esto.',
     InspectionApiError.notSubmitted =>

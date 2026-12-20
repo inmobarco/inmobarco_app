@@ -151,7 +151,7 @@ class InspectionSyncStatus {
   /// Entregado: ya no se puede cambiar.
   static const String submitted = 'submitted';
 
-  /// La oficina lo dio de baja: no se sincroniza más.
+  /// La oficina lo dio de baja o lo eliminó: no se sincroniza más.
   static const String withdrawn = 'withdrawn';
 
   /// Ya no se envía: entregado o dado de baja.

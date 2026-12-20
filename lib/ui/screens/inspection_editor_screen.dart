@@ -723,7 +723,7 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
       ),
       InspectionSendStage.withdrawn => (
         'Dado de baja',
-        'La oficina dio de baja este inventario; ya no se enviará.',
+        'La oficina dio de baja o eliminó este inventario; ya no se enviará.',
       ),
       InspectionSendStage.sending => (
         'Enviando',
