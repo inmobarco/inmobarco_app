@@ -738,7 +738,8 @@ class InspectionReport extends DataClass
   final bool hasEnergy;
   final bool hasGas;
 
-  /// `InspectionSyncStatus`.
+  /// `InspectionSyncStatus` (`local`, `queued`, `receiving`, `submitted`,
+  /// `withdrawn`).
   final String syncStatus;
 
   /// `revision` del último `PUT` aceptado.
@@ -4180,6 +4181,2102 @@ class InspectionMediaItemsCompanion extends UpdateCompanion<InspectionMedia> {
   }
 }
 
+class $InspectionSignoffsTable extends InspectionSignoffs
+    with TableInfo<$InspectionSignoffsTable, InspectionSignoff> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $InspectionSignoffsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _reportIdMeta = const VerificationMeta(
+    'reportId',
+  );
+  @override
+  late final GeneratedColumn<String> reportId = GeneratedColumn<String>(
+    'report_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES inspection_reports (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _unsignedReasonMeta = const VerificationMeta(
+    'unsignedReason',
+  );
+  @override
+  late final GeneratedColumn<String> unsignedReason = GeneratedColumn<String>(
+    'unsigned_reason',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unsignedNotesMeta = const VerificationMeta(
+    'unsignedNotes',
+  );
+  @override
+  late final GeneratedColumn<String> unsignedNotes = GeneratedColumn<String>(
+    'unsigned_notes',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _fullNameMeta = const VerificationMeta(
+    'fullName',
+  );
+  @override
+  late final GeneratedColumn<String> fullName = GeneratedColumn<String>(
+    'full_name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _documentTypeMeta = const VerificationMeta(
+    'documentType',
+  );
+  @override
+  late final GeneratedColumn<String> documentType = GeneratedColumn<String>(
+    'document_type',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _documentNumberMeta = const VerificationMeta(
+    'documentNumber',
+  );
+  @override
+  late final GeneratedColumn<String> documentNumber = GeneratedColumn<String>(
+    'document_number',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _phoneMeta = const VerificationMeta('phone');
+  @override
+  late final GeneratedColumn<String> phone = GeneratedColumn<String>(
+    'phone',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _capacityMeta = const VerificationMeta(
+    'capacity',
+  );
+  @override
+  late final GeneratedColumn<String> capacity = GeneratedColumn<String>(
+    'capacity',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _companyNameMeta = const VerificationMeta(
+    'companyName',
+  );
+  @override
+  late final GeneratedColumn<String> companyName = GeneratedColumn<String>(
+    'company_name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _companyNitMeta = const VerificationMeta(
+    'companyNit',
+  );
+  @override
+  late final GeneratedColumn<String> companyNit = GeneratedColumn<String>(
+    'company_nit',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _signedAtMeta = const VerificationMeta(
+    'signedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> signedAt = GeneratedColumn<DateTime>(
+    'signed_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tzOffsetMinutesMeta = const VerificationMeta(
+    'tzOffsetMinutes',
+  );
+  @override
+  late final GeneratedColumn<int> tzOffsetMinutes = GeneratedColumn<int>(
+    'tz_offset_minutes',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _latitudeMeta = const VerificationMeta(
+    'latitude',
+  );
+  @override
+  late final GeneratedColumn<double> latitude = GeneratedColumn<double>(
+    'latitude',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _longitudeMeta = const VerificationMeta(
+    'longitude',
+  );
+  @override
+  late final GeneratedColumn<double> longitude = GeneratedColumn<double>(
+    'longitude',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _accuracyMMeta = const VerificationMeta(
+    'accuracyM',
+  );
+  @override
+  late final GeneratedColumn<double> accuracyM = GeneratedColumn<double>(
+    'accuracy_m',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _consentVersionMeta = const VerificationMeta(
+    'consentVersion',
+  );
+  @override
+  late final GeneratedColumn<int> consentVersion = GeneratedColumn<int>(
+    'consent_version',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    reportId,
+    unsignedReason,
+    unsignedNotes,
+    fullName,
+    documentType,
+    documentNumber,
+    phone,
+    capacity,
+    companyName,
+    companyNit,
+    signedAt,
+    tzOffsetMinutes,
+    latitude,
+    longitude,
+    accuracyM,
+    consentVersion,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'inspection_signoffs';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<InspectionSignoff> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('report_id')) {
+      context.handle(
+        _reportIdMeta,
+        reportId.isAcceptableOrUnknown(data['report_id']!, _reportIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_reportIdMeta);
+    }
+    if (data.containsKey('unsigned_reason')) {
+      context.handle(
+        _unsignedReasonMeta,
+        unsignedReason.isAcceptableOrUnknown(
+          data['unsigned_reason']!,
+          _unsignedReasonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('unsigned_notes')) {
+      context.handle(
+        _unsignedNotesMeta,
+        unsignedNotes.isAcceptableOrUnknown(
+          data['unsigned_notes']!,
+          _unsignedNotesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('full_name')) {
+      context.handle(
+        _fullNameMeta,
+        fullName.isAcceptableOrUnknown(data['full_name']!, _fullNameMeta),
+      );
+    }
+    if (data.containsKey('document_type')) {
+      context.handle(
+        _documentTypeMeta,
+        documentType.isAcceptableOrUnknown(
+          data['document_type']!,
+          _documentTypeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('document_number')) {
+      context.handle(
+        _documentNumberMeta,
+        documentNumber.isAcceptableOrUnknown(
+          data['document_number']!,
+          _documentNumberMeta,
+        ),
+      );
+    }
+    if (data.containsKey('phone')) {
+      context.handle(
+        _phoneMeta,
+        phone.isAcceptableOrUnknown(data['phone']!, _phoneMeta),
+      );
+    }
+    if (data.containsKey('capacity')) {
+      context.handle(
+        _capacityMeta,
+        capacity.isAcceptableOrUnknown(data['capacity']!, _capacityMeta),
+      );
+    }
+    if (data.containsKey('company_name')) {
+      context.handle(
+        _companyNameMeta,
+        companyName.isAcceptableOrUnknown(
+          data['company_name']!,
+          _companyNameMeta,
+        ),
+      );
+    }
+    if (data.containsKey('company_nit')) {
+      context.handle(
+        _companyNitMeta,
+        companyNit.isAcceptableOrUnknown(data['company_nit']!, _companyNitMeta),
+      );
+    }
+    if (data.containsKey('signed_at')) {
+      context.handle(
+        _signedAtMeta,
+        signedAt.isAcceptableOrUnknown(data['signed_at']!, _signedAtMeta),
+      );
+    }
+    if (data.containsKey('tz_offset_minutes')) {
+      context.handle(
+        _tzOffsetMinutesMeta,
+        tzOffsetMinutes.isAcceptableOrUnknown(
+          data['tz_offset_minutes']!,
+          _tzOffsetMinutesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('latitude')) {
+      context.handle(
+        _latitudeMeta,
+        latitude.isAcceptableOrUnknown(data['latitude']!, _latitudeMeta),
+      );
+    }
+    if (data.containsKey('longitude')) {
+      context.handle(
+        _longitudeMeta,
+        longitude.isAcceptableOrUnknown(data['longitude']!, _longitudeMeta),
+      );
+    }
+    if (data.containsKey('accuracy_m')) {
+      context.handle(
+        _accuracyMMeta,
+        accuracyM.isAcceptableOrUnknown(data['accuracy_m']!, _accuracyMMeta),
+      );
+    }
+    if (data.containsKey('consent_version')) {
+      context.handle(
+        _consentVersionMeta,
+        consentVersion.isAcceptableOrUnknown(
+          data['consent_version']!,
+          _consentVersionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {reportId};
+  @override
+  InspectionSignoff map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return InspectionSignoff(
+      reportId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}report_id'],
+      )!,
+      unsignedReason: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unsigned_reason'],
+      ),
+      unsignedNotes: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unsigned_notes'],
+      )!,
+      fullName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}full_name'],
+      ),
+      documentType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}document_type'],
+      ),
+      documentNumber: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}document_number'],
+      ),
+      phone: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}phone'],
+      ),
+      capacity: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}capacity'],
+      ),
+      companyName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}company_name'],
+      ),
+      companyNit: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}company_nit'],
+      ),
+      signedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}signed_at'],
+      ),
+      tzOffsetMinutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}tz_offset_minutes'],
+      ),
+      latitude: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}latitude'],
+      ),
+      longitude: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}longitude'],
+      ),
+      accuracyM: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}accuracy_m'],
+      ),
+      consentVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}consent_version'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $InspectionSignoffsTable createAlias(String alias) {
+    return $InspectionSignoffsTable(attachedDatabase, alias);
+  }
+}
+
+class InspectionSignoff extends DataClass
+    implements Insertable<InspectionSignoff> {
+  final String reportId;
+
+  /// `InspectionUnsignedReason`. Null si hay firmante.
+  final String? unsignedReason;
+  final String unsignedNotes;
+  final String? fullName;
+
+  /// `InspectionDocumentType`.
+  final String? documentType;
+  final String? documentNumber;
+  final String? phone;
+
+  /// `InspectionSignerCapacity`.
+  final String? capacity;
+
+  /// Solo con `legal_representative`.
+  final String? companyName;
+  final String? companyNit;
+  final DateTime? signedAt;
+  final int? tzOffsetMinutes;
+  final double? latitude;
+  final double? longitude;
+  final double? accuracyM;
+
+  /// Versión del texto de autorización que se mostró.
+  final int? consentVersion;
+  final DateTime createdAt;
+  const InspectionSignoff({
+    required this.reportId,
+    this.unsignedReason,
+    required this.unsignedNotes,
+    this.fullName,
+    this.documentType,
+    this.documentNumber,
+    this.phone,
+    this.capacity,
+    this.companyName,
+    this.companyNit,
+    this.signedAt,
+    this.tzOffsetMinutes,
+    this.latitude,
+    this.longitude,
+    this.accuracyM,
+    this.consentVersion,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['report_id'] = Variable<String>(reportId);
+    if (!nullToAbsent || unsignedReason != null) {
+      map['unsigned_reason'] = Variable<String>(unsignedReason);
+    }
+    map['unsigned_notes'] = Variable<String>(unsignedNotes);
+    if (!nullToAbsent || fullName != null) {
+      map['full_name'] = Variable<String>(fullName);
+    }
+    if (!nullToAbsent || documentType != null) {
+      map['document_type'] = Variable<String>(documentType);
+    }
+    if (!nullToAbsent || documentNumber != null) {
+      map['document_number'] = Variable<String>(documentNumber);
+    }
+    if (!nullToAbsent || phone != null) {
+      map['phone'] = Variable<String>(phone);
+    }
+    if (!nullToAbsent || capacity != null) {
+      map['capacity'] = Variable<String>(capacity);
+    }
+    if (!nullToAbsent || companyName != null) {
+      map['company_name'] = Variable<String>(companyName);
+    }
+    if (!nullToAbsent || companyNit != null) {
+      map['company_nit'] = Variable<String>(companyNit);
+    }
+    if (!nullToAbsent || signedAt != null) {
+      map['signed_at'] = Variable<DateTime>(signedAt);
+    }
+    if (!nullToAbsent || tzOffsetMinutes != null) {
+      map['tz_offset_minutes'] = Variable<int>(tzOffsetMinutes);
+    }
+    if (!nullToAbsent || latitude != null) {
+      map['latitude'] = Variable<double>(latitude);
+    }
+    if (!nullToAbsent || longitude != null) {
+      map['longitude'] = Variable<double>(longitude);
+    }
+    if (!nullToAbsent || accuracyM != null) {
+      map['accuracy_m'] = Variable<double>(accuracyM);
+    }
+    if (!nullToAbsent || consentVersion != null) {
+      map['consent_version'] = Variable<int>(consentVersion);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  InspectionSignoffsCompanion toCompanion(bool nullToAbsent) {
+    return InspectionSignoffsCompanion(
+      reportId: Value(reportId),
+      unsignedReason: unsignedReason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unsignedReason),
+      unsignedNotes: Value(unsignedNotes),
+      fullName: fullName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fullName),
+      documentType: documentType == null && nullToAbsent
+          ? const Value.absent()
+          : Value(documentType),
+      documentNumber: documentNumber == null && nullToAbsent
+          ? const Value.absent()
+          : Value(documentNumber),
+      phone: phone == null && nullToAbsent
+          ? const Value.absent()
+          : Value(phone),
+      capacity: capacity == null && nullToAbsent
+          ? const Value.absent()
+          : Value(capacity),
+      companyName: companyName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(companyName),
+      companyNit: companyNit == null && nullToAbsent
+          ? const Value.absent()
+          : Value(companyNit),
+      signedAt: signedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(signedAt),
+      tzOffsetMinutes: tzOffsetMinutes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(tzOffsetMinutes),
+      latitude: latitude == null && nullToAbsent
+          ? const Value.absent()
+          : Value(latitude),
+      longitude: longitude == null && nullToAbsent
+          ? const Value.absent()
+          : Value(longitude),
+      accuracyM: accuracyM == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accuracyM),
+      consentVersion: consentVersion == null && nullToAbsent
+          ? const Value.absent()
+          : Value(consentVersion),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory InspectionSignoff.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return InspectionSignoff(
+      reportId: serializer.fromJson<String>(json['reportId']),
+      unsignedReason: serializer.fromJson<String?>(json['unsignedReason']),
+      unsignedNotes: serializer.fromJson<String>(json['unsignedNotes']),
+      fullName: serializer.fromJson<String?>(json['fullName']),
+      documentType: serializer.fromJson<String?>(json['documentType']),
+      documentNumber: serializer.fromJson<String?>(json['documentNumber']),
+      phone: serializer.fromJson<String?>(json['phone']),
+      capacity: serializer.fromJson<String?>(json['capacity']),
+      companyName: serializer.fromJson<String?>(json['companyName']),
+      companyNit: serializer.fromJson<String?>(json['companyNit']),
+      signedAt: serializer.fromJson<DateTime?>(json['signedAt']),
+      tzOffsetMinutes: serializer.fromJson<int?>(json['tzOffsetMinutes']),
+      latitude: serializer.fromJson<double?>(json['latitude']),
+      longitude: serializer.fromJson<double?>(json['longitude']),
+      accuracyM: serializer.fromJson<double?>(json['accuracyM']),
+      consentVersion: serializer.fromJson<int?>(json['consentVersion']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'reportId': serializer.toJson<String>(reportId),
+      'unsignedReason': serializer.toJson<String?>(unsignedReason),
+      'unsignedNotes': serializer.toJson<String>(unsignedNotes),
+      'fullName': serializer.toJson<String?>(fullName),
+      'documentType': serializer.toJson<String?>(documentType),
+      'documentNumber': serializer.toJson<String?>(documentNumber),
+      'phone': serializer.toJson<String?>(phone),
+      'capacity': serializer.toJson<String?>(capacity),
+      'companyName': serializer.toJson<String?>(companyName),
+      'companyNit': serializer.toJson<String?>(companyNit),
+      'signedAt': serializer.toJson<DateTime?>(signedAt),
+      'tzOffsetMinutes': serializer.toJson<int?>(tzOffsetMinutes),
+      'latitude': serializer.toJson<double?>(latitude),
+      'longitude': serializer.toJson<double?>(longitude),
+      'accuracyM': serializer.toJson<double?>(accuracyM),
+      'consentVersion': serializer.toJson<int?>(consentVersion),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  InspectionSignoff copyWith({
+    String? reportId,
+    Value<String?> unsignedReason = const Value.absent(),
+    String? unsignedNotes,
+    Value<String?> fullName = const Value.absent(),
+    Value<String?> documentType = const Value.absent(),
+    Value<String?> documentNumber = const Value.absent(),
+    Value<String?> phone = const Value.absent(),
+    Value<String?> capacity = const Value.absent(),
+    Value<String?> companyName = const Value.absent(),
+    Value<String?> companyNit = const Value.absent(),
+    Value<DateTime?> signedAt = const Value.absent(),
+    Value<int?> tzOffsetMinutes = const Value.absent(),
+    Value<double?> latitude = const Value.absent(),
+    Value<double?> longitude = const Value.absent(),
+    Value<double?> accuracyM = const Value.absent(),
+    Value<int?> consentVersion = const Value.absent(),
+    DateTime? createdAt,
+  }) => InspectionSignoff(
+    reportId: reportId ?? this.reportId,
+    unsignedReason: unsignedReason.present
+        ? unsignedReason.value
+        : this.unsignedReason,
+    unsignedNotes: unsignedNotes ?? this.unsignedNotes,
+    fullName: fullName.present ? fullName.value : this.fullName,
+    documentType: documentType.present ? documentType.value : this.documentType,
+    documentNumber: documentNumber.present
+        ? documentNumber.value
+        : this.documentNumber,
+    phone: phone.present ? phone.value : this.phone,
+    capacity: capacity.present ? capacity.value : this.capacity,
+    companyName: companyName.present ? companyName.value : this.companyName,
+    companyNit: companyNit.present ? companyNit.value : this.companyNit,
+    signedAt: signedAt.present ? signedAt.value : this.signedAt,
+    tzOffsetMinutes: tzOffsetMinutes.present
+        ? tzOffsetMinutes.value
+        : this.tzOffsetMinutes,
+    latitude: latitude.present ? latitude.value : this.latitude,
+    longitude: longitude.present ? longitude.value : this.longitude,
+    accuracyM: accuracyM.present ? accuracyM.value : this.accuracyM,
+    consentVersion: consentVersion.present
+        ? consentVersion.value
+        : this.consentVersion,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  InspectionSignoff copyWithCompanion(InspectionSignoffsCompanion data) {
+    return InspectionSignoff(
+      reportId: data.reportId.present ? data.reportId.value : this.reportId,
+      unsignedReason: data.unsignedReason.present
+          ? data.unsignedReason.value
+          : this.unsignedReason,
+      unsignedNotes: data.unsignedNotes.present
+          ? data.unsignedNotes.value
+          : this.unsignedNotes,
+      fullName: data.fullName.present ? data.fullName.value : this.fullName,
+      documentType: data.documentType.present
+          ? data.documentType.value
+          : this.documentType,
+      documentNumber: data.documentNumber.present
+          ? data.documentNumber.value
+          : this.documentNumber,
+      phone: data.phone.present ? data.phone.value : this.phone,
+      capacity: data.capacity.present ? data.capacity.value : this.capacity,
+      companyName: data.companyName.present
+          ? data.companyName.value
+          : this.companyName,
+      companyNit: data.companyNit.present
+          ? data.companyNit.value
+          : this.companyNit,
+      signedAt: data.signedAt.present ? data.signedAt.value : this.signedAt,
+      tzOffsetMinutes: data.tzOffsetMinutes.present
+          ? data.tzOffsetMinutes.value
+          : this.tzOffsetMinutes,
+      latitude: data.latitude.present ? data.latitude.value : this.latitude,
+      longitude: data.longitude.present ? data.longitude.value : this.longitude,
+      accuracyM: data.accuracyM.present ? data.accuracyM.value : this.accuracyM,
+      consentVersion: data.consentVersion.present
+          ? data.consentVersion.value
+          : this.consentVersion,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InspectionSignoff(')
+          ..write('reportId: $reportId, ')
+          ..write('unsignedReason: $unsignedReason, ')
+          ..write('unsignedNotes: $unsignedNotes, ')
+          ..write('fullName: $fullName, ')
+          ..write('documentType: $documentType, ')
+          ..write('documentNumber: $documentNumber, ')
+          ..write('phone: $phone, ')
+          ..write('capacity: $capacity, ')
+          ..write('companyName: $companyName, ')
+          ..write('companyNit: $companyNit, ')
+          ..write('signedAt: $signedAt, ')
+          ..write('tzOffsetMinutes: $tzOffsetMinutes, ')
+          ..write('latitude: $latitude, ')
+          ..write('longitude: $longitude, ')
+          ..write('accuracyM: $accuracyM, ')
+          ..write('consentVersion: $consentVersion, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    reportId,
+    unsignedReason,
+    unsignedNotes,
+    fullName,
+    documentType,
+    documentNumber,
+    phone,
+    capacity,
+    companyName,
+    companyNit,
+    signedAt,
+    tzOffsetMinutes,
+    latitude,
+    longitude,
+    accuracyM,
+    consentVersion,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is InspectionSignoff &&
+          other.reportId == this.reportId &&
+          other.unsignedReason == this.unsignedReason &&
+          other.unsignedNotes == this.unsignedNotes &&
+          other.fullName == this.fullName &&
+          other.documentType == this.documentType &&
+          other.documentNumber == this.documentNumber &&
+          other.phone == this.phone &&
+          other.capacity == this.capacity &&
+          other.companyName == this.companyName &&
+          other.companyNit == this.companyNit &&
+          other.signedAt == this.signedAt &&
+          other.tzOffsetMinutes == this.tzOffsetMinutes &&
+          other.latitude == this.latitude &&
+          other.longitude == this.longitude &&
+          other.accuracyM == this.accuracyM &&
+          other.consentVersion == this.consentVersion &&
+          other.createdAt == this.createdAt);
+}
+
+class InspectionSignoffsCompanion extends UpdateCompanion<InspectionSignoff> {
+  final Value<String> reportId;
+  final Value<String?> unsignedReason;
+  final Value<String> unsignedNotes;
+  final Value<String?> fullName;
+  final Value<String?> documentType;
+  final Value<String?> documentNumber;
+  final Value<String?> phone;
+  final Value<String?> capacity;
+  final Value<String?> companyName;
+  final Value<String?> companyNit;
+  final Value<DateTime?> signedAt;
+  final Value<int?> tzOffsetMinutes;
+  final Value<double?> latitude;
+  final Value<double?> longitude;
+  final Value<double?> accuracyM;
+  final Value<int?> consentVersion;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const InspectionSignoffsCompanion({
+    this.reportId = const Value.absent(),
+    this.unsignedReason = const Value.absent(),
+    this.unsignedNotes = const Value.absent(),
+    this.fullName = const Value.absent(),
+    this.documentType = const Value.absent(),
+    this.documentNumber = const Value.absent(),
+    this.phone = const Value.absent(),
+    this.capacity = const Value.absent(),
+    this.companyName = const Value.absent(),
+    this.companyNit = const Value.absent(),
+    this.signedAt = const Value.absent(),
+    this.tzOffsetMinutes = const Value.absent(),
+    this.latitude = const Value.absent(),
+    this.longitude = const Value.absent(),
+    this.accuracyM = const Value.absent(),
+    this.consentVersion = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  InspectionSignoffsCompanion.insert({
+    required String reportId,
+    this.unsignedReason = const Value.absent(),
+    this.unsignedNotes = const Value.absent(),
+    this.fullName = const Value.absent(),
+    this.documentType = const Value.absent(),
+    this.documentNumber = const Value.absent(),
+    this.phone = const Value.absent(),
+    this.capacity = const Value.absent(),
+    this.companyName = const Value.absent(),
+    this.companyNit = const Value.absent(),
+    this.signedAt = const Value.absent(),
+    this.tzOffsetMinutes = const Value.absent(),
+    this.latitude = const Value.absent(),
+    this.longitude = const Value.absent(),
+    this.accuracyM = const Value.absent(),
+    this.consentVersion = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : reportId = Value(reportId),
+       createdAt = Value(createdAt);
+  static Insertable<InspectionSignoff> custom({
+    Expression<String>? reportId,
+    Expression<String>? unsignedReason,
+    Expression<String>? unsignedNotes,
+    Expression<String>? fullName,
+    Expression<String>? documentType,
+    Expression<String>? documentNumber,
+    Expression<String>? phone,
+    Expression<String>? capacity,
+    Expression<String>? companyName,
+    Expression<String>? companyNit,
+    Expression<DateTime>? signedAt,
+    Expression<int>? tzOffsetMinutes,
+    Expression<double>? latitude,
+    Expression<double>? longitude,
+    Expression<double>? accuracyM,
+    Expression<int>? consentVersion,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (reportId != null) 'report_id': reportId,
+      if (unsignedReason != null) 'unsigned_reason': unsignedReason,
+      if (unsignedNotes != null) 'unsigned_notes': unsignedNotes,
+      if (fullName != null) 'full_name': fullName,
+      if (documentType != null) 'document_type': documentType,
+      if (documentNumber != null) 'document_number': documentNumber,
+      if (phone != null) 'phone': phone,
+      if (capacity != null) 'capacity': capacity,
+      if (companyName != null) 'company_name': companyName,
+      if (companyNit != null) 'company_nit': companyNit,
+      if (signedAt != null) 'signed_at': signedAt,
+      if (tzOffsetMinutes != null) 'tz_offset_minutes': tzOffsetMinutes,
+      if (latitude != null) 'latitude': latitude,
+      if (longitude != null) 'longitude': longitude,
+      if (accuracyM != null) 'accuracy_m': accuracyM,
+      if (consentVersion != null) 'consent_version': consentVersion,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  InspectionSignoffsCompanion copyWith({
+    Value<String>? reportId,
+    Value<String?>? unsignedReason,
+    Value<String>? unsignedNotes,
+    Value<String?>? fullName,
+    Value<String?>? documentType,
+    Value<String?>? documentNumber,
+    Value<String?>? phone,
+    Value<String?>? capacity,
+    Value<String?>? companyName,
+    Value<String?>? companyNit,
+    Value<DateTime?>? signedAt,
+    Value<int?>? tzOffsetMinutes,
+    Value<double?>? latitude,
+    Value<double?>? longitude,
+    Value<double?>? accuracyM,
+    Value<int?>? consentVersion,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return InspectionSignoffsCompanion(
+      reportId: reportId ?? this.reportId,
+      unsignedReason: unsignedReason ?? this.unsignedReason,
+      unsignedNotes: unsignedNotes ?? this.unsignedNotes,
+      fullName: fullName ?? this.fullName,
+      documentType: documentType ?? this.documentType,
+      documentNumber: documentNumber ?? this.documentNumber,
+      phone: phone ?? this.phone,
+      capacity: capacity ?? this.capacity,
+      companyName: companyName ?? this.companyName,
+      companyNit: companyNit ?? this.companyNit,
+      signedAt: signedAt ?? this.signedAt,
+      tzOffsetMinutes: tzOffsetMinutes ?? this.tzOffsetMinutes,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+      accuracyM: accuracyM ?? this.accuracyM,
+      consentVersion: consentVersion ?? this.consentVersion,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (reportId.present) {
+      map['report_id'] = Variable<String>(reportId.value);
+    }
+    if (unsignedReason.present) {
+      map['unsigned_reason'] = Variable<String>(unsignedReason.value);
+    }
+    if (unsignedNotes.present) {
+      map['unsigned_notes'] = Variable<String>(unsignedNotes.value);
+    }
+    if (fullName.present) {
+      map['full_name'] = Variable<String>(fullName.value);
+    }
+    if (documentType.present) {
+      map['document_type'] = Variable<String>(documentType.value);
+    }
+    if (documentNumber.present) {
+      map['document_number'] = Variable<String>(documentNumber.value);
+    }
+    if (phone.present) {
+      map['phone'] = Variable<String>(phone.value);
+    }
+    if (capacity.present) {
+      map['capacity'] = Variable<String>(capacity.value);
+    }
+    if (companyName.present) {
+      map['company_name'] = Variable<String>(companyName.value);
+    }
+    if (companyNit.present) {
+      map['company_nit'] = Variable<String>(companyNit.value);
+    }
+    if (signedAt.present) {
+      map['signed_at'] = Variable<DateTime>(signedAt.value);
+    }
+    if (tzOffsetMinutes.present) {
+      map['tz_offset_minutes'] = Variable<int>(tzOffsetMinutes.value);
+    }
+    if (latitude.present) {
+      map['latitude'] = Variable<double>(latitude.value);
+    }
+    if (longitude.present) {
+      map['longitude'] = Variable<double>(longitude.value);
+    }
+    if (accuracyM.present) {
+      map['accuracy_m'] = Variable<double>(accuracyM.value);
+    }
+    if (consentVersion.present) {
+      map['consent_version'] = Variable<int>(consentVersion.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InspectionSignoffsCompanion(')
+          ..write('reportId: $reportId, ')
+          ..write('unsignedReason: $unsignedReason, ')
+          ..write('unsignedNotes: $unsignedNotes, ')
+          ..write('fullName: $fullName, ')
+          ..write('documentType: $documentType, ')
+          ..write('documentNumber: $documentNumber, ')
+          ..write('phone: $phone, ')
+          ..write('capacity: $capacity, ')
+          ..write('companyName: $companyName, ')
+          ..write('companyNit: $companyNit, ')
+          ..write('signedAt: $signedAt, ')
+          ..write('tzOffsetMinutes: $tzOffsetMinutes, ')
+          ..write('latitude: $latitude, ')
+          ..write('longitude: $longitude, ')
+          ..write('accuracyM: $accuracyM, ')
+          ..write('consentVersion: $consentVersion, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $InspectionSignoffFilesTable extends InspectionSignoffFiles
+    with TableInfo<$InspectionSignoffFilesTable, InspectionSignoffFile> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $InspectionSignoffFilesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _reportIdMeta = const VerificationMeta(
+    'reportId',
+  );
+  @override
+  late final GeneratedColumn<String> reportId = GeneratedColumn<String>(
+    'report_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES inspection_signoffs (report_id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _roleMeta = const VerificationMeta('role');
+  @override
+  late final GeneratedColumn<String> role = GeneratedColumn<String>(
+    'role',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _localPathMeta = const VerificationMeta(
+    'localPath',
+  );
+  @override
+  late final GeneratedColumn<String> localPath = GeneratedColumn<String>(
+    'local_path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _mimeMeta = const VerificationMeta('mime');
+  @override
+  late final GeneratedColumn<String> mime = GeneratedColumn<String>(
+    'mime',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _widthMeta = const VerificationMeta('width');
+  @override
+  late final GeneratedColumn<int> width = GeneratedColumn<int>(
+    'width',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _heightMeta = const VerificationMeta('height');
+  @override
+  late final GeneratedColumn<int> height = GeneratedColumn<int>(
+    'height',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sizeBytesMeta = const VerificationMeta(
+    'sizeBytes',
+  );
+  @override
+  late final GeneratedColumn<int> sizeBytes = GeneratedColumn<int>(
+    'size_bytes',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sha256Meta = const VerificationMeta('sha256');
+  @override
+  late final GeneratedColumn<String> sha256 = GeneratedColumn<String>(
+    'sha256',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _uploadStatusMeta = const VerificationMeta(
+    'uploadStatus',
+  );
+  @override
+  late final GeneratedColumn<String> uploadStatus = GeneratedColumn<String>(
+    'upload_status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('local'),
+  );
+  static const VerificationMeta _uploadedAtMeta = const VerificationMeta(
+    'uploadedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> uploadedAt = GeneratedColumn<DateTime>(
+    'uploaded_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    reportId,
+    role,
+    localPath,
+    mime,
+    width,
+    height,
+    sizeBytes,
+    sha256,
+    uploadStatus,
+    uploadedAt,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'inspection_signoff_files';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<InspectionSignoffFile> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('report_id')) {
+      context.handle(
+        _reportIdMeta,
+        reportId.isAcceptableOrUnknown(data['report_id']!, _reportIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_reportIdMeta);
+    }
+    if (data.containsKey('role')) {
+      context.handle(
+        _roleMeta,
+        role.isAcceptableOrUnknown(data['role']!, _roleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_roleMeta);
+    }
+    if (data.containsKey('local_path')) {
+      context.handle(
+        _localPathMeta,
+        localPath.isAcceptableOrUnknown(data['local_path']!, _localPathMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_localPathMeta);
+    }
+    if (data.containsKey('mime')) {
+      context.handle(
+        _mimeMeta,
+        mime.isAcceptableOrUnknown(data['mime']!, _mimeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_mimeMeta);
+    }
+    if (data.containsKey('width')) {
+      context.handle(
+        _widthMeta,
+        width.isAcceptableOrUnknown(data['width']!, _widthMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_widthMeta);
+    }
+    if (data.containsKey('height')) {
+      context.handle(
+        _heightMeta,
+        height.isAcceptableOrUnknown(data['height']!, _heightMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_heightMeta);
+    }
+    if (data.containsKey('size_bytes')) {
+      context.handle(
+        _sizeBytesMeta,
+        sizeBytes.isAcceptableOrUnknown(data['size_bytes']!, _sizeBytesMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sizeBytesMeta);
+    }
+    if (data.containsKey('sha256')) {
+      context.handle(
+        _sha256Meta,
+        sha256.isAcceptableOrUnknown(data['sha256']!, _sha256Meta),
+      );
+    } else if (isInserting) {
+      context.missing(_sha256Meta);
+    }
+    if (data.containsKey('upload_status')) {
+      context.handle(
+        _uploadStatusMeta,
+        uploadStatus.isAcceptableOrUnknown(
+          data['upload_status']!,
+          _uploadStatusMeta,
+        ),
+      );
+    }
+    if (data.containsKey('uploaded_at')) {
+      context.handle(
+        _uploadedAtMeta,
+        uploadedAt.isAcceptableOrUnknown(data['uploaded_at']!, _uploadedAtMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {reportId, role},
+  ];
+  @override
+  InspectionSignoffFile map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return InspectionSignoffFile(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      reportId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}report_id'],
+      )!,
+      role: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}role'],
+      )!,
+      localPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}local_path'],
+      )!,
+      mime: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mime'],
+      )!,
+      width: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}width'],
+      )!,
+      height: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}height'],
+      )!,
+      sizeBytes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}size_bytes'],
+      )!,
+      sha256: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sha256'],
+      )!,
+      uploadStatus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}upload_status'],
+      )!,
+      uploadedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}uploaded_at'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $InspectionSignoffFilesTable createAlias(String alias) {
+    return $InspectionSignoffFilesTable(attachedDatabase, alias);
+  }
+}
+
+class InspectionSignoffFile extends DataClass
+    implements Insertable<InspectionSignoffFile> {
+  /// UUID que se envía a la API; también el nombre del archivo.
+  final String id;
+  final String reportId;
+
+  /// `InspectionSignoffFileRole` (`signature` o `photo`).
+  final String role;
+
+  /// `inspections/{report}/signoff/{id}.jpg`.
+  final String localPath;
+  final String mime;
+  final int width;
+  final int height;
+  final int sizeBytes;
+  final String sha256;
+
+  /// `InspectionUploadStatus`, igual que las fotos.
+  final String uploadStatus;
+  final DateTime? uploadedAt;
+  final DateTime createdAt;
+  const InspectionSignoffFile({
+    required this.id,
+    required this.reportId,
+    required this.role,
+    required this.localPath,
+    required this.mime,
+    required this.width,
+    required this.height,
+    required this.sizeBytes,
+    required this.sha256,
+    required this.uploadStatus,
+    this.uploadedAt,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['report_id'] = Variable<String>(reportId);
+    map['role'] = Variable<String>(role);
+    map['local_path'] = Variable<String>(localPath);
+    map['mime'] = Variable<String>(mime);
+    map['width'] = Variable<int>(width);
+    map['height'] = Variable<int>(height);
+    map['size_bytes'] = Variable<int>(sizeBytes);
+    map['sha256'] = Variable<String>(sha256);
+    map['upload_status'] = Variable<String>(uploadStatus);
+    if (!nullToAbsent || uploadedAt != null) {
+      map['uploaded_at'] = Variable<DateTime>(uploadedAt);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  InspectionSignoffFilesCompanion toCompanion(bool nullToAbsent) {
+    return InspectionSignoffFilesCompanion(
+      id: Value(id),
+      reportId: Value(reportId),
+      role: Value(role),
+      localPath: Value(localPath),
+      mime: Value(mime),
+      width: Value(width),
+      height: Value(height),
+      sizeBytes: Value(sizeBytes),
+      sha256: Value(sha256),
+      uploadStatus: Value(uploadStatus),
+      uploadedAt: uploadedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(uploadedAt),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory InspectionSignoffFile.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return InspectionSignoffFile(
+      id: serializer.fromJson<String>(json['id']),
+      reportId: serializer.fromJson<String>(json['reportId']),
+      role: serializer.fromJson<String>(json['role']),
+      localPath: serializer.fromJson<String>(json['localPath']),
+      mime: serializer.fromJson<String>(json['mime']),
+      width: serializer.fromJson<int>(json['width']),
+      height: serializer.fromJson<int>(json['height']),
+      sizeBytes: serializer.fromJson<int>(json['sizeBytes']),
+      sha256: serializer.fromJson<String>(json['sha256']),
+      uploadStatus: serializer.fromJson<String>(json['uploadStatus']),
+      uploadedAt: serializer.fromJson<DateTime?>(json['uploadedAt']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'reportId': serializer.toJson<String>(reportId),
+      'role': serializer.toJson<String>(role),
+      'localPath': serializer.toJson<String>(localPath),
+      'mime': serializer.toJson<String>(mime),
+      'width': serializer.toJson<int>(width),
+      'height': serializer.toJson<int>(height),
+      'sizeBytes': serializer.toJson<int>(sizeBytes),
+      'sha256': serializer.toJson<String>(sha256),
+      'uploadStatus': serializer.toJson<String>(uploadStatus),
+      'uploadedAt': serializer.toJson<DateTime?>(uploadedAt),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  InspectionSignoffFile copyWith({
+    String? id,
+    String? reportId,
+    String? role,
+    String? localPath,
+    String? mime,
+    int? width,
+    int? height,
+    int? sizeBytes,
+    String? sha256,
+    String? uploadStatus,
+    Value<DateTime?> uploadedAt = const Value.absent(),
+    DateTime? createdAt,
+  }) => InspectionSignoffFile(
+    id: id ?? this.id,
+    reportId: reportId ?? this.reportId,
+    role: role ?? this.role,
+    localPath: localPath ?? this.localPath,
+    mime: mime ?? this.mime,
+    width: width ?? this.width,
+    height: height ?? this.height,
+    sizeBytes: sizeBytes ?? this.sizeBytes,
+    sha256: sha256 ?? this.sha256,
+    uploadStatus: uploadStatus ?? this.uploadStatus,
+    uploadedAt: uploadedAt.present ? uploadedAt.value : this.uploadedAt,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  InspectionSignoffFile copyWithCompanion(
+    InspectionSignoffFilesCompanion data,
+  ) {
+    return InspectionSignoffFile(
+      id: data.id.present ? data.id.value : this.id,
+      reportId: data.reportId.present ? data.reportId.value : this.reportId,
+      role: data.role.present ? data.role.value : this.role,
+      localPath: data.localPath.present ? data.localPath.value : this.localPath,
+      mime: data.mime.present ? data.mime.value : this.mime,
+      width: data.width.present ? data.width.value : this.width,
+      height: data.height.present ? data.height.value : this.height,
+      sizeBytes: data.sizeBytes.present ? data.sizeBytes.value : this.sizeBytes,
+      sha256: data.sha256.present ? data.sha256.value : this.sha256,
+      uploadStatus: data.uploadStatus.present
+          ? data.uploadStatus.value
+          : this.uploadStatus,
+      uploadedAt: data.uploadedAt.present
+          ? data.uploadedAt.value
+          : this.uploadedAt,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InspectionSignoffFile(')
+          ..write('id: $id, ')
+          ..write('reportId: $reportId, ')
+          ..write('role: $role, ')
+          ..write('localPath: $localPath, ')
+          ..write('mime: $mime, ')
+          ..write('width: $width, ')
+          ..write('height: $height, ')
+          ..write('sizeBytes: $sizeBytes, ')
+          ..write('sha256: $sha256, ')
+          ..write('uploadStatus: $uploadStatus, ')
+          ..write('uploadedAt: $uploadedAt, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    reportId,
+    role,
+    localPath,
+    mime,
+    width,
+    height,
+    sizeBytes,
+    sha256,
+    uploadStatus,
+    uploadedAt,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is InspectionSignoffFile &&
+          other.id == this.id &&
+          other.reportId == this.reportId &&
+          other.role == this.role &&
+          other.localPath == this.localPath &&
+          other.mime == this.mime &&
+          other.width == this.width &&
+          other.height == this.height &&
+          other.sizeBytes == this.sizeBytes &&
+          other.sha256 == this.sha256 &&
+          other.uploadStatus == this.uploadStatus &&
+          other.uploadedAt == this.uploadedAt &&
+          other.createdAt == this.createdAt);
+}
+
+class InspectionSignoffFilesCompanion
+    extends UpdateCompanion<InspectionSignoffFile> {
+  final Value<String> id;
+  final Value<String> reportId;
+  final Value<String> role;
+  final Value<String> localPath;
+  final Value<String> mime;
+  final Value<int> width;
+  final Value<int> height;
+  final Value<int> sizeBytes;
+  final Value<String> sha256;
+  final Value<String> uploadStatus;
+  final Value<DateTime?> uploadedAt;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const InspectionSignoffFilesCompanion({
+    this.id = const Value.absent(),
+    this.reportId = const Value.absent(),
+    this.role = const Value.absent(),
+    this.localPath = const Value.absent(),
+    this.mime = const Value.absent(),
+    this.width = const Value.absent(),
+    this.height = const Value.absent(),
+    this.sizeBytes = const Value.absent(),
+    this.sha256 = const Value.absent(),
+    this.uploadStatus = const Value.absent(),
+    this.uploadedAt = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  InspectionSignoffFilesCompanion.insert({
+    required String id,
+    required String reportId,
+    required String role,
+    required String localPath,
+    required String mime,
+    required int width,
+    required int height,
+    required int sizeBytes,
+    required String sha256,
+    this.uploadStatus = const Value.absent(),
+    this.uploadedAt = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       reportId = Value(reportId),
+       role = Value(role),
+       localPath = Value(localPath),
+       mime = Value(mime),
+       width = Value(width),
+       height = Value(height),
+       sizeBytes = Value(sizeBytes),
+       sha256 = Value(sha256),
+       createdAt = Value(createdAt);
+  static Insertable<InspectionSignoffFile> custom({
+    Expression<String>? id,
+    Expression<String>? reportId,
+    Expression<String>? role,
+    Expression<String>? localPath,
+    Expression<String>? mime,
+    Expression<int>? width,
+    Expression<int>? height,
+    Expression<int>? sizeBytes,
+    Expression<String>? sha256,
+    Expression<String>? uploadStatus,
+    Expression<DateTime>? uploadedAt,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (reportId != null) 'report_id': reportId,
+      if (role != null) 'role': role,
+      if (localPath != null) 'local_path': localPath,
+      if (mime != null) 'mime': mime,
+      if (width != null) 'width': width,
+      if (height != null) 'height': height,
+      if (sizeBytes != null) 'size_bytes': sizeBytes,
+      if (sha256 != null) 'sha256': sha256,
+      if (uploadStatus != null) 'upload_status': uploadStatus,
+      if (uploadedAt != null) 'uploaded_at': uploadedAt,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  InspectionSignoffFilesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? reportId,
+    Value<String>? role,
+    Value<String>? localPath,
+    Value<String>? mime,
+    Value<int>? width,
+    Value<int>? height,
+    Value<int>? sizeBytes,
+    Value<String>? sha256,
+    Value<String>? uploadStatus,
+    Value<DateTime?>? uploadedAt,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return InspectionSignoffFilesCompanion(
+      id: id ?? this.id,
+      reportId: reportId ?? this.reportId,
+      role: role ?? this.role,
+      localPath: localPath ?? this.localPath,
+      mime: mime ?? this.mime,
+      width: width ?? this.width,
+      height: height ?? this.height,
+      sizeBytes: sizeBytes ?? this.sizeBytes,
+      sha256: sha256 ?? this.sha256,
+      uploadStatus: uploadStatus ?? this.uploadStatus,
+      uploadedAt: uploadedAt ?? this.uploadedAt,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (reportId.present) {
+      map['report_id'] = Variable<String>(reportId.value);
+    }
+    if (role.present) {
+      map['role'] = Variable<String>(role.value);
+    }
+    if (localPath.present) {
+      map['local_path'] = Variable<String>(localPath.value);
+    }
+    if (mime.present) {
+      map['mime'] = Variable<String>(mime.value);
+    }
+    if (width.present) {
+      map['width'] = Variable<int>(width.value);
+    }
+    if (height.present) {
+      map['height'] = Variable<int>(height.value);
+    }
+    if (sizeBytes.present) {
+      map['size_bytes'] = Variable<int>(sizeBytes.value);
+    }
+    if (sha256.present) {
+      map['sha256'] = Variable<String>(sha256.value);
+    }
+    if (uploadStatus.present) {
+      map['upload_status'] = Variable<String>(uploadStatus.value);
+    }
+    if (uploadedAt.present) {
+      map['uploaded_at'] = Variable<DateTime>(uploadedAt.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InspectionSignoffFilesCompanion(')
+          ..write('id: $id, ')
+          ..write('reportId: $reportId, ')
+          ..write('role: $role, ')
+          ..write('localPath: $localPath, ')
+          ..write('mime: $mime, ')
+          ..write('width: $width, ')
+          ..write('height: $height, ')
+          ..write('sizeBytes: $sizeBytes, ')
+          ..write('sha256: $sha256, ')
+          ..write('uploadStatus: $uploadStatus, ')
+          ..write('uploadedAt: $uploadedAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $InspectionConsentsTable extends InspectionConsents
+    with TableInfo<$InspectionConsentsTable, InspectionConsent> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $InspectionConsentsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _versionMeta = const VerificationMeta(
+    'version',
+  );
+  @override
+  late final GeneratedColumn<int> version = GeneratedColumn<int>(
+    'version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bodyMeta = const VerificationMeta('body');
+  @override
+  late final GeneratedColumn<String> body = GeneratedColumn<String>(
+    'body',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _publishedAtMeta = const VerificationMeta(
+    'publishedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> publishedAt = GeneratedColumn<DateTime>(
+    'published_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _fetchedAtMeta = const VerificationMeta(
+    'fetchedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> fetchedAt = GeneratedColumn<DateTime>(
+    'fetched_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    version,
+    title,
+    body,
+    publishedAt,
+    fetchedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'inspection_consents';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<InspectionConsent> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('version')) {
+      context.handle(
+        _versionMeta,
+        version.isAcceptableOrUnknown(data['version']!, _versionMeta),
+      );
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('body')) {
+      context.handle(
+        _bodyMeta,
+        body.isAcceptableOrUnknown(data['body']!, _bodyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bodyMeta);
+    }
+    if (data.containsKey('published_at')) {
+      context.handle(
+        _publishedAtMeta,
+        publishedAt.isAcceptableOrUnknown(
+          data['published_at']!,
+          _publishedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('fetched_at')) {
+      context.handle(
+        _fetchedAtMeta,
+        fetchedAt.isAcceptableOrUnknown(data['fetched_at']!, _fetchedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fetchedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {version};
+  @override
+  InspectionConsent map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return InspectionConsent(
+      version: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}version'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      body: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body'],
+      )!,
+      publishedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}published_at'],
+      ),
+      fetchedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}fetched_at'],
+      )!,
+    );
+  }
+
+  @override
+  $InspectionConsentsTable createAlias(String alias) {
+    return $InspectionConsentsTable(attachedDatabase, alias);
+  }
+}
+
+class InspectionConsent extends DataClass
+    implements Insertable<InspectionConsent> {
+  final int version;
+  final String title;
+
+  /// Párrafos separados por una línea en blanco.
+  final String body;
+  final DateTime? publishedAt;
+
+  /// Cuándo la trajo la app: la más reciente es la vigente.
+  final DateTime fetchedAt;
+  const InspectionConsent({
+    required this.version,
+    required this.title,
+    required this.body,
+    this.publishedAt,
+    required this.fetchedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['version'] = Variable<int>(version);
+    map['title'] = Variable<String>(title);
+    map['body'] = Variable<String>(body);
+    if (!nullToAbsent || publishedAt != null) {
+      map['published_at'] = Variable<DateTime>(publishedAt);
+    }
+    map['fetched_at'] = Variable<DateTime>(fetchedAt);
+    return map;
+  }
+
+  InspectionConsentsCompanion toCompanion(bool nullToAbsent) {
+    return InspectionConsentsCompanion(
+      version: Value(version),
+      title: Value(title),
+      body: Value(body),
+      publishedAt: publishedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(publishedAt),
+      fetchedAt: Value(fetchedAt),
+    );
+  }
+
+  factory InspectionConsent.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return InspectionConsent(
+      version: serializer.fromJson<int>(json['version']),
+      title: serializer.fromJson<String>(json['title']),
+      body: serializer.fromJson<String>(json['body']),
+      publishedAt: serializer.fromJson<DateTime?>(json['publishedAt']),
+      fetchedAt: serializer.fromJson<DateTime>(json['fetchedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'version': serializer.toJson<int>(version),
+      'title': serializer.toJson<String>(title),
+      'body': serializer.toJson<String>(body),
+      'publishedAt': serializer.toJson<DateTime?>(publishedAt),
+      'fetchedAt': serializer.toJson<DateTime>(fetchedAt),
+    };
+  }
+
+  InspectionConsent copyWith({
+    int? version,
+    String? title,
+    String? body,
+    Value<DateTime?> publishedAt = const Value.absent(),
+    DateTime? fetchedAt,
+  }) => InspectionConsent(
+    version: version ?? this.version,
+    title: title ?? this.title,
+    body: body ?? this.body,
+    publishedAt: publishedAt.present ? publishedAt.value : this.publishedAt,
+    fetchedAt: fetchedAt ?? this.fetchedAt,
+  );
+  InspectionConsent copyWithCompanion(InspectionConsentsCompanion data) {
+    return InspectionConsent(
+      version: data.version.present ? data.version.value : this.version,
+      title: data.title.present ? data.title.value : this.title,
+      body: data.body.present ? data.body.value : this.body,
+      publishedAt: data.publishedAt.present
+          ? data.publishedAt.value
+          : this.publishedAt,
+      fetchedAt: data.fetchedAt.present ? data.fetchedAt.value : this.fetchedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InspectionConsent(')
+          ..write('version: $version, ')
+          ..write('title: $title, ')
+          ..write('body: $body, ')
+          ..write('publishedAt: $publishedAt, ')
+          ..write('fetchedAt: $fetchedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(version, title, body, publishedAt, fetchedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is InspectionConsent &&
+          other.version == this.version &&
+          other.title == this.title &&
+          other.body == this.body &&
+          other.publishedAt == this.publishedAt &&
+          other.fetchedAt == this.fetchedAt);
+}
+
+class InspectionConsentsCompanion extends UpdateCompanion<InspectionConsent> {
+  final Value<int> version;
+  final Value<String> title;
+  final Value<String> body;
+  final Value<DateTime?> publishedAt;
+  final Value<DateTime> fetchedAt;
+  const InspectionConsentsCompanion({
+    this.version = const Value.absent(),
+    this.title = const Value.absent(),
+    this.body = const Value.absent(),
+    this.publishedAt = const Value.absent(),
+    this.fetchedAt = const Value.absent(),
+  });
+  InspectionConsentsCompanion.insert({
+    this.version = const Value.absent(),
+    required String title,
+    required String body,
+    this.publishedAt = const Value.absent(),
+    required DateTime fetchedAt,
+  }) : title = Value(title),
+       body = Value(body),
+       fetchedAt = Value(fetchedAt);
+  static Insertable<InspectionConsent> custom({
+    Expression<int>? version,
+    Expression<String>? title,
+    Expression<String>? body,
+    Expression<DateTime>? publishedAt,
+    Expression<DateTime>? fetchedAt,
+  }) {
+    return RawValuesInsertable({
+      if (version != null) 'version': version,
+      if (title != null) 'title': title,
+      if (body != null) 'body': body,
+      if (publishedAt != null) 'published_at': publishedAt,
+      if (fetchedAt != null) 'fetched_at': fetchedAt,
+    });
+  }
+
+  InspectionConsentsCompanion copyWith({
+    Value<int>? version,
+    Value<String>? title,
+    Value<String>? body,
+    Value<DateTime?>? publishedAt,
+    Value<DateTime>? fetchedAt,
+  }) {
+    return InspectionConsentsCompanion(
+      version: version ?? this.version,
+      title: title ?? this.title,
+      body: body ?? this.body,
+      publishedAt: publishedAt ?? this.publishedAt,
+      fetchedAt: fetchedAt ?? this.fetchedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (version.present) {
+      map['version'] = Variable<int>(version.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (body.present) {
+      map['body'] = Variable<String>(body.value);
+    }
+    if (publishedAt.present) {
+      map['published_at'] = Variable<DateTime>(publishedAt.value);
+    }
+    if (fetchedAt.present) {
+      map['fetched_at'] = Variable<DateTime>(fetchedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InspectionConsentsCompanion(')
+          ..write('version: $version, ')
+          ..write('title: $title, ')
+          ..write('body: $body, ')
+          ..write('publishedAt: $publishedAt, ')
+          ..write('fetchedAt: $fetchedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -4193,6 +6290,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $InspectionMediaItemsTable inspectionMediaItems =
       $InspectionMediaItemsTable(this);
+  late final $InspectionSignoffsTable inspectionSignoffs =
+      $InspectionSignoffsTable(this);
+  late final $InspectionSignoffFilesTable inspectionSignoffFiles =
+      $InspectionSignoffFilesTable(this);
+  late final $InspectionConsentsTable inspectionConsents =
+      $InspectionConsentsTable(this);
   late final Index idxInspectionReportsAdvisor = Index(
     'idx_inspection_reports_advisor',
     'CREATE INDEX idx_inspection_reports_advisor ON inspection_reports (advisor_id)',
@@ -4214,6 +6317,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'CREATE INDEX idx_inspection_media_area ON inspection_media (area_id)',
   );
   late final InspectionDao inspectionDao = InspectionDao(this as AppDatabase);
+  late final InspectionConsentDao inspectionConsentDao = InspectionConsentDao(
+    this as AppDatabase,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4223,6 +6329,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     inspectionAreas,
     inspectionItems,
     inspectionMediaItems,
+    inspectionSignoffs,
+    inspectionSignoffFiles,
+    inspectionConsents,
     idxInspectionReportsAdvisor,
     idxInspectionAreasReport,
     idxInspectionItemsReport,
@@ -4272,6 +6381,22 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('inspection_media', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'inspection_reports',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('inspection_signoffs', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'inspection_signoffs',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [
+        TableUpdate('inspection_signoff_files', kind: UpdateKind.delete),
+      ],
     ),
   ]);
   @override
@@ -4411,6 +6536,27 @@ final class $$InspectionReportsTableReferences
 
     final cache = $_typedResult.readTableOrNull(
       _inspectionMediaItemsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$InspectionSignoffsTable, List<InspectionSignoff>>
+  _inspectionSignoffsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.inspectionSignoffs,
+        aliasName: 'inspection_reports__id__inspection_signoffs__report_id',
+      );
+
+  $$InspectionSignoffsTableProcessedTableManager get inspectionSignoffsRefs {
+    final manager = $$InspectionSignoffsTableTableManager(
+      $_db,
+      $_db.inspectionSignoffs,
+    ).filter((f) => f.reportId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _inspectionSignoffsRefsTable($_db),
     );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
@@ -4628,6 +6774,31 @@ class $$InspectionReportsTableFilterComposer
           }) => $$InspectionMediaItemsTableFilterComposer(
             $db: $db,
             $table: $db.inspectionMediaItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> inspectionSignoffsRefs(
+    Expression<bool> Function($$InspectionSignoffsTableFilterComposer f) f,
+  ) {
+    final $$InspectionSignoffsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.inspectionSignoffs,
+      getReferencedColumn: (t) => t.reportId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$InspectionSignoffsTableFilterComposer(
+            $db: $db,
+            $table: $db.inspectionSignoffs,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -4978,6 +7149,32 @@ class $$InspectionReportsTableAnnotationComposer
         );
     return f(composer);
   }
+
+  Expression<T> inspectionSignoffsRefs<T extends Object>(
+    Expression<T> Function($$InspectionSignoffsTableAnnotationComposer a) f,
+  ) {
+    final $$InspectionSignoffsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.inspectionSignoffs,
+          getReferencedColumn: (t) => t.reportId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$InspectionSignoffsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.inspectionSignoffs,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$InspectionReportsTableTableManager
@@ -4997,6 +7194,7 @@ class $$InspectionReportsTableTableManager
             bool inspectionAreasRefs,
             bool inspectionItemsRefs,
             bool inspectionMediaItemsRefs,
+            bool inspectionSignoffsRefs,
           })
         > {
   $$InspectionReportsTableTableManager(
@@ -5148,6 +7346,7 @@ class $$InspectionReportsTableTableManager
                 inspectionAreasRefs = false,
                 inspectionItemsRefs = false,
                 inspectionMediaItemsRefs = false,
+                inspectionSignoffsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -5155,6 +7354,7 @@ class $$InspectionReportsTableTableManager
                     if (inspectionAreasRefs) db.inspectionAreas,
                     if (inspectionItemsRefs) db.inspectionItems,
                     if (inspectionMediaItemsRefs) db.inspectionMediaItems,
+                    if (inspectionSignoffsRefs) db.inspectionSignoffs,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -5222,6 +7422,27 @@ class $$InspectionReportsTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (inspectionSignoffsRefs)
+                        await $_getPrefetchedData<
+                          InspectionReport,
+                          $InspectionReportsTable,
+                          InspectionSignoff
+                        >(
+                          currentTable: table,
+                          referencedTable: $$InspectionReportsTableReferences
+                              ._inspectionSignoffsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$InspectionReportsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).inspectionSignoffsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.reportId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -5246,6 +7467,7 @@ typedef $$InspectionReportsTableProcessedTableManager =
         bool inspectionAreasRefs,
         bool inspectionItemsRefs,
         bool inspectionMediaItemsRefs,
+        bool inspectionSignoffsRefs,
       })
     >;
 typedef $$InspectionAreasTableCreateCompanionBuilder =
@@ -7425,6 +9647,1137 @@ typedef $$InspectionMediaItemsTableProcessedTableManager =
       InspectionMedia,
       PrefetchHooks Function({bool reportId, bool areaId, bool itemId})
     >;
+typedef $$InspectionSignoffsTableCreateCompanionBuilder =
+    InspectionSignoffsCompanion Function({
+      required String reportId,
+      Value<String?> unsignedReason,
+      Value<String> unsignedNotes,
+      Value<String?> fullName,
+      Value<String?> documentType,
+      Value<String?> documentNumber,
+      Value<String?> phone,
+      Value<String?> capacity,
+      Value<String?> companyName,
+      Value<String?> companyNit,
+      Value<DateTime?> signedAt,
+      Value<int?> tzOffsetMinutes,
+      Value<double?> latitude,
+      Value<double?> longitude,
+      Value<double?> accuracyM,
+      Value<int?> consentVersion,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$InspectionSignoffsTableUpdateCompanionBuilder =
+    InspectionSignoffsCompanion Function({
+      Value<String> reportId,
+      Value<String?> unsignedReason,
+      Value<String> unsignedNotes,
+      Value<String?> fullName,
+      Value<String?> documentType,
+      Value<String?> documentNumber,
+      Value<String?> phone,
+      Value<String?> capacity,
+      Value<String?> companyName,
+      Value<String?> companyNit,
+      Value<DateTime?> signedAt,
+      Value<int?> tzOffsetMinutes,
+      Value<double?> latitude,
+      Value<double?> longitude,
+      Value<double?> accuracyM,
+      Value<int?> consentVersion,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+final class $$InspectionSignoffsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $InspectionSignoffsTable,
+          InspectionSignoff
+        > {
+  $$InspectionSignoffsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $InspectionReportsTable _reportIdTable(_$AppDatabase db) => db
+      .inspectionReports
+      .createAlias('inspection_signoffs__report_id__inspection_reports__id');
+
+  $$InspectionReportsTableProcessedTableManager get reportId {
+    final $_column = $_itemColumn<String>('report_id')!;
+
+    final manager = $$InspectionReportsTableTableManager(
+      $_db,
+      $_db.inspectionReports,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_reportIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$InspectionSignoffsTableFilterComposer
+    extends Composer<_$AppDatabase, $InspectionSignoffsTable> {
+  $$InspectionSignoffsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get unsignedReason => $composableBuilder(
+    column: $table.unsignedReason,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unsignedNotes => $composableBuilder(
+    column: $table.unsignedNotes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fullName => $composableBuilder(
+    column: $table.fullName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get documentType => $composableBuilder(
+    column: $table.documentType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get documentNumber => $composableBuilder(
+    column: $table.documentNumber,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get phone => $composableBuilder(
+    column: $table.phone,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get capacity => $composableBuilder(
+    column: $table.capacity,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get companyName => $composableBuilder(
+    column: $table.companyName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get companyNit => $composableBuilder(
+    column: $table.companyNit,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get signedAt => $composableBuilder(
+    column: $table.signedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get tzOffsetMinutes => $composableBuilder(
+    column: $table.tzOffsetMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get latitude => $composableBuilder(
+    column: $table.latitude,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get longitude => $composableBuilder(
+    column: $table.longitude,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get accuracyM => $composableBuilder(
+    column: $table.accuracyM,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get consentVersion => $composableBuilder(
+    column: $table.consentVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$InspectionReportsTableFilterComposer get reportId {
+    final $$InspectionReportsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.reportId,
+      referencedTable: $db.inspectionReports,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$InspectionReportsTableFilterComposer(
+            $db: $db,
+            $table: $db.inspectionReports,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$InspectionSignoffsTableOrderingComposer
+    extends Composer<_$AppDatabase, $InspectionSignoffsTable> {
+  $$InspectionSignoffsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get unsignedReason => $composableBuilder(
+    column: $table.unsignedReason,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unsignedNotes => $composableBuilder(
+    column: $table.unsignedNotes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fullName => $composableBuilder(
+    column: $table.fullName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get documentType => $composableBuilder(
+    column: $table.documentType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get documentNumber => $composableBuilder(
+    column: $table.documentNumber,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get phone => $composableBuilder(
+    column: $table.phone,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get capacity => $composableBuilder(
+    column: $table.capacity,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get companyName => $composableBuilder(
+    column: $table.companyName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get companyNit => $composableBuilder(
+    column: $table.companyNit,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get signedAt => $composableBuilder(
+    column: $table.signedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get tzOffsetMinutes => $composableBuilder(
+    column: $table.tzOffsetMinutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get latitude => $composableBuilder(
+    column: $table.latitude,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get longitude => $composableBuilder(
+    column: $table.longitude,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get accuracyM => $composableBuilder(
+    column: $table.accuracyM,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get consentVersion => $composableBuilder(
+    column: $table.consentVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$InspectionReportsTableOrderingComposer get reportId {
+    final $$InspectionReportsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.reportId,
+      referencedTable: $db.inspectionReports,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$InspectionReportsTableOrderingComposer(
+            $db: $db,
+            $table: $db.inspectionReports,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$InspectionSignoffsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $InspectionSignoffsTable> {
+  $$InspectionSignoffsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get unsignedReason => $composableBuilder(
+    column: $table.unsignedReason,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get unsignedNotes => $composableBuilder(
+    column: $table.unsignedNotes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get fullName =>
+      $composableBuilder(column: $table.fullName, builder: (column) => column);
+
+  GeneratedColumn<String> get documentType => $composableBuilder(
+    column: $table.documentType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get documentNumber => $composableBuilder(
+    column: $table.documentNumber,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get phone =>
+      $composableBuilder(column: $table.phone, builder: (column) => column);
+
+  GeneratedColumn<String> get capacity =>
+      $composableBuilder(column: $table.capacity, builder: (column) => column);
+
+  GeneratedColumn<String> get companyName => $composableBuilder(
+    column: $table.companyName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get companyNit => $composableBuilder(
+    column: $table.companyNit,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get signedAt =>
+      $composableBuilder(column: $table.signedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get tzOffsetMinutes => $composableBuilder(
+    column: $table.tzOffsetMinutes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get latitude =>
+      $composableBuilder(column: $table.latitude, builder: (column) => column);
+
+  GeneratedColumn<double> get longitude =>
+      $composableBuilder(column: $table.longitude, builder: (column) => column);
+
+  GeneratedColumn<double> get accuracyM =>
+      $composableBuilder(column: $table.accuracyM, builder: (column) => column);
+
+  GeneratedColumn<int> get consentVersion => $composableBuilder(
+    column: $table.consentVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$InspectionReportsTableAnnotationComposer get reportId {
+    final $$InspectionReportsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.reportId,
+          referencedTable: $db.inspectionReports,
+          getReferencedColumn: (t) => t.id,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$InspectionReportsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.inspectionReports,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return composer;
+  }
+}
+
+class $$InspectionSignoffsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $InspectionSignoffsTable,
+          InspectionSignoff,
+          $$InspectionSignoffsTableFilterComposer,
+          $$InspectionSignoffsTableOrderingComposer,
+          $$InspectionSignoffsTableAnnotationComposer,
+          $$InspectionSignoffsTableCreateCompanionBuilder,
+          $$InspectionSignoffsTableUpdateCompanionBuilder,
+          (InspectionSignoff, $$InspectionSignoffsTableReferences),
+          InspectionSignoff,
+          PrefetchHooks Function({bool reportId})
+        > {
+  $$InspectionSignoffsTableTableManager(
+    _$AppDatabase db,
+    $InspectionSignoffsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$InspectionSignoffsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$InspectionSignoffsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$InspectionSignoffsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> reportId = const Value.absent(),
+                Value<String?> unsignedReason = const Value.absent(),
+                Value<String> unsignedNotes = const Value.absent(),
+                Value<String?> fullName = const Value.absent(),
+                Value<String?> documentType = const Value.absent(),
+                Value<String?> documentNumber = const Value.absent(),
+                Value<String?> phone = const Value.absent(),
+                Value<String?> capacity = const Value.absent(),
+                Value<String?> companyName = const Value.absent(),
+                Value<String?> companyNit = const Value.absent(),
+                Value<DateTime?> signedAt = const Value.absent(),
+                Value<int?> tzOffsetMinutes = const Value.absent(),
+                Value<double?> latitude = const Value.absent(),
+                Value<double?> longitude = const Value.absent(),
+                Value<double?> accuracyM = const Value.absent(),
+                Value<int?> consentVersion = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => InspectionSignoffsCompanion(
+                reportId: reportId,
+                unsignedReason: unsignedReason,
+                unsignedNotes: unsignedNotes,
+                fullName: fullName,
+                documentType: documentType,
+                documentNumber: documentNumber,
+                phone: phone,
+                capacity: capacity,
+                companyName: companyName,
+                companyNit: companyNit,
+                signedAt: signedAt,
+                tzOffsetMinutes: tzOffsetMinutes,
+                latitude: latitude,
+                longitude: longitude,
+                accuracyM: accuracyM,
+                consentVersion: consentVersion,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String reportId,
+                Value<String?> unsignedReason = const Value.absent(),
+                Value<String> unsignedNotes = const Value.absent(),
+                Value<String?> fullName = const Value.absent(),
+                Value<String?> documentType = const Value.absent(),
+                Value<String?> documentNumber = const Value.absent(),
+                Value<String?> phone = const Value.absent(),
+                Value<String?> capacity = const Value.absent(),
+                Value<String?> companyName = const Value.absent(),
+                Value<String?> companyNit = const Value.absent(),
+                Value<DateTime?> signedAt = const Value.absent(),
+                Value<int?> tzOffsetMinutes = const Value.absent(),
+                Value<double?> latitude = const Value.absent(),
+                Value<double?> longitude = const Value.absent(),
+                Value<double?> accuracyM = const Value.absent(),
+                Value<int?> consentVersion = const Value.absent(),
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => InspectionSignoffsCompanion.insert(
+                reportId: reportId,
+                unsignedReason: unsignedReason,
+                unsignedNotes: unsignedNotes,
+                fullName: fullName,
+                documentType: documentType,
+                documentNumber: documentNumber,
+                phone: phone,
+                capacity: capacity,
+                companyName: companyName,
+                companyNit: companyNit,
+                signedAt: signedAt,
+                tzOffsetMinutes: tzOffsetMinutes,
+                latitude: latitude,
+                longitude: longitude,
+                accuracyM: accuracyM,
+                consentVersion: consentVersion,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$InspectionSignoffsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({reportId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (reportId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.reportId,
+                                referencedTable:
+                                    $$InspectionSignoffsTableReferences
+                                        ._reportIdTable(db),
+                                referencedColumn:
+                                    $$InspectionSignoffsTableReferences
+                                        ._reportIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$InspectionSignoffsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $InspectionSignoffsTable,
+      InspectionSignoff,
+      $$InspectionSignoffsTableFilterComposer,
+      $$InspectionSignoffsTableOrderingComposer,
+      $$InspectionSignoffsTableAnnotationComposer,
+      $$InspectionSignoffsTableCreateCompanionBuilder,
+      $$InspectionSignoffsTableUpdateCompanionBuilder,
+      (InspectionSignoff, $$InspectionSignoffsTableReferences),
+      InspectionSignoff,
+      PrefetchHooks Function({bool reportId})
+    >;
+typedef $$InspectionSignoffFilesTableCreateCompanionBuilder =
+    InspectionSignoffFilesCompanion Function({
+      required String id,
+      required String reportId,
+      required String role,
+      required String localPath,
+      required String mime,
+      required int width,
+      required int height,
+      required int sizeBytes,
+      required String sha256,
+      Value<String> uploadStatus,
+      Value<DateTime?> uploadedAt,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$InspectionSignoffFilesTableUpdateCompanionBuilder =
+    InspectionSignoffFilesCompanion Function({
+      Value<String> id,
+      Value<String> reportId,
+      Value<String> role,
+      Value<String> localPath,
+      Value<String> mime,
+      Value<int> width,
+      Value<int> height,
+      Value<int> sizeBytes,
+      Value<String> sha256,
+      Value<String> uploadStatus,
+      Value<DateTime?> uploadedAt,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$InspectionSignoffFilesTableFilterComposer
+    extends Composer<_$AppDatabase, $InspectionSignoffFilesTable> {
+  $$InspectionSignoffFilesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get role => $composableBuilder(
+    column: $table.role,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get localPath => $composableBuilder(
+    column: $table.localPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mime => $composableBuilder(
+    column: $table.mime,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get width => $composableBuilder(
+    column: $table.width,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get height => $composableBuilder(
+    column: $table.height,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sizeBytes => $composableBuilder(
+    column: $table.sizeBytes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sha256 => $composableBuilder(
+    column: $table.sha256,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get uploadStatus => $composableBuilder(
+    column: $table.uploadStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get uploadedAt => $composableBuilder(
+    column: $table.uploadedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$InspectionSignoffFilesTableOrderingComposer
+    extends Composer<_$AppDatabase, $InspectionSignoffFilesTable> {
+  $$InspectionSignoffFilesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get role => $composableBuilder(
+    column: $table.role,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get localPath => $composableBuilder(
+    column: $table.localPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mime => $composableBuilder(
+    column: $table.mime,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get width => $composableBuilder(
+    column: $table.width,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get height => $composableBuilder(
+    column: $table.height,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sizeBytes => $composableBuilder(
+    column: $table.sizeBytes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sha256 => $composableBuilder(
+    column: $table.sha256,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get uploadStatus => $composableBuilder(
+    column: $table.uploadStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get uploadedAt => $composableBuilder(
+    column: $table.uploadedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$InspectionSignoffFilesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $InspectionSignoffFilesTable> {
+  $$InspectionSignoffFilesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get role =>
+      $composableBuilder(column: $table.role, builder: (column) => column);
+
+  GeneratedColumn<String> get localPath =>
+      $composableBuilder(column: $table.localPath, builder: (column) => column);
+
+  GeneratedColumn<String> get mime =>
+      $composableBuilder(column: $table.mime, builder: (column) => column);
+
+  GeneratedColumn<int> get width =>
+      $composableBuilder(column: $table.width, builder: (column) => column);
+
+  GeneratedColumn<int> get height =>
+      $composableBuilder(column: $table.height, builder: (column) => column);
+
+  GeneratedColumn<int> get sizeBytes =>
+      $composableBuilder(column: $table.sizeBytes, builder: (column) => column);
+
+  GeneratedColumn<String> get sha256 =>
+      $composableBuilder(column: $table.sha256, builder: (column) => column);
+
+  GeneratedColumn<String> get uploadStatus => $composableBuilder(
+    column: $table.uploadStatus,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get uploadedAt => $composableBuilder(
+    column: $table.uploadedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$InspectionSignoffFilesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $InspectionSignoffFilesTable,
+          InspectionSignoffFile,
+          $$InspectionSignoffFilesTableFilterComposer,
+          $$InspectionSignoffFilesTableOrderingComposer,
+          $$InspectionSignoffFilesTableAnnotationComposer,
+          $$InspectionSignoffFilesTableCreateCompanionBuilder,
+          $$InspectionSignoffFilesTableUpdateCompanionBuilder,
+          (
+            InspectionSignoffFile,
+            BaseReferences<
+              _$AppDatabase,
+              $InspectionSignoffFilesTable,
+              InspectionSignoffFile
+            >,
+          ),
+          InspectionSignoffFile,
+          PrefetchHooks Function()
+        > {
+  $$InspectionSignoffFilesTableTableManager(
+    _$AppDatabase db,
+    $InspectionSignoffFilesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$InspectionSignoffFilesTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$InspectionSignoffFilesTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$InspectionSignoffFilesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> reportId = const Value.absent(),
+                Value<String> role = const Value.absent(),
+                Value<String> localPath = const Value.absent(),
+                Value<String> mime = const Value.absent(),
+                Value<int> width = const Value.absent(),
+                Value<int> height = const Value.absent(),
+                Value<int> sizeBytes = const Value.absent(),
+                Value<String> sha256 = const Value.absent(),
+                Value<String> uploadStatus = const Value.absent(),
+                Value<DateTime?> uploadedAt = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => InspectionSignoffFilesCompanion(
+                id: id,
+                reportId: reportId,
+                role: role,
+                localPath: localPath,
+                mime: mime,
+                width: width,
+                height: height,
+                sizeBytes: sizeBytes,
+                sha256: sha256,
+                uploadStatus: uploadStatus,
+                uploadedAt: uploadedAt,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String reportId,
+                required String role,
+                required String localPath,
+                required String mime,
+                required int width,
+                required int height,
+                required int sizeBytes,
+                required String sha256,
+                Value<String> uploadStatus = const Value.absent(),
+                Value<DateTime?> uploadedAt = const Value.absent(),
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => InspectionSignoffFilesCompanion.insert(
+                id: id,
+                reportId: reportId,
+                role: role,
+                localPath: localPath,
+                mime: mime,
+                width: width,
+                height: height,
+                sizeBytes: sizeBytes,
+                sha256: sha256,
+                uploadStatus: uploadStatus,
+                uploadedAt: uploadedAt,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$InspectionSignoffFilesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $InspectionSignoffFilesTable,
+      InspectionSignoffFile,
+      $$InspectionSignoffFilesTableFilterComposer,
+      $$InspectionSignoffFilesTableOrderingComposer,
+      $$InspectionSignoffFilesTableAnnotationComposer,
+      $$InspectionSignoffFilesTableCreateCompanionBuilder,
+      $$InspectionSignoffFilesTableUpdateCompanionBuilder,
+      (
+        InspectionSignoffFile,
+        BaseReferences<
+          _$AppDatabase,
+          $InspectionSignoffFilesTable,
+          InspectionSignoffFile
+        >,
+      ),
+      InspectionSignoffFile,
+      PrefetchHooks Function()
+    >;
+typedef $$InspectionConsentsTableCreateCompanionBuilder =
+    InspectionConsentsCompanion Function({
+      Value<int> version,
+      required String title,
+      required String body,
+      Value<DateTime?> publishedAt,
+      required DateTime fetchedAt,
+    });
+typedef $$InspectionConsentsTableUpdateCompanionBuilder =
+    InspectionConsentsCompanion Function({
+      Value<int> version,
+      Value<String> title,
+      Value<String> body,
+      Value<DateTime?> publishedAt,
+      Value<DateTime> fetchedAt,
+    });
+
+class $$InspectionConsentsTableFilterComposer
+    extends Composer<_$AppDatabase, $InspectionConsentsTable> {
+  $$InspectionConsentsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get publishedAt => $composableBuilder(
+    column: $table.publishedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get fetchedAt => $composableBuilder(
+    column: $table.fetchedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$InspectionConsentsTableOrderingComposer
+    extends Composer<_$AppDatabase, $InspectionConsentsTable> {
+  $$InspectionConsentsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get publishedAt => $composableBuilder(
+    column: $table.publishedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get fetchedAt => $composableBuilder(
+    column: $table.fetchedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$InspectionConsentsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $InspectionConsentsTable> {
+  $$InspectionConsentsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get body =>
+      $composableBuilder(column: $table.body, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get publishedAt => $composableBuilder(
+    column: $table.publishedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get fetchedAt =>
+      $composableBuilder(column: $table.fetchedAt, builder: (column) => column);
+}
+
+class $$InspectionConsentsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $InspectionConsentsTable,
+          InspectionConsent,
+          $$InspectionConsentsTableFilterComposer,
+          $$InspectionConsentsTableOrderingComposer,
+          $$InspectionConsentsTableAnnotationComposer,
+          $$InspectionConsentsTableCreateCompanionBuilder,
+          $$InspectionConsentsTableUpdateCompanionBuilder,
+          (
+            InspectionConsent,
+            BaseReferences<
+              _$AppDatabase,
+              $InspectionConsentsTable,
+              InspectionConsent
+            >,
+          ),
+          InspectionConsent,
+          PrefetchHooks Function()
+        > {
+  $$InspectionConsentsTableTableManager(
+    _$AppDatabase db,
+    $InspectionConsentsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$InspectionConsentsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$InspectionConsentsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$InspectionConsentsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> version = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> body = const Value.absent(),
+                Value<DateTime?> publishedAt = const Value.absent(),
+                Value<DateTime> fetchedAt = const Value.absent(),
+              }) => InspectionConsentsCompanion(
+                version: version,
+                title: title,
+                body: body,
+                publishedAt: publishedAt,
+                fetchedAt: fetchedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> version = const Value.absent(),
+                required String title,
+                required String body,
+                Value<DateTime?> publishedAt = const Value.absent(),
+                required DateTime fetchedAt,
+              }) => InspectionConsentsCompanion.insert(
+                version: version,
+                title: title,
+                body: body,
+                publishedAt: publishedAt,
+                fetchedAt: fetchedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$InspectionConsentsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $InspectionConsentsTable,
+      InspectionConsent,
+      $$InspectionConsentsTableFilterComposer,
+      $$InspectionConsentsTableOrderingComposer,
+      $$InspectionConsentsTableAnnotationComposer,
+      $$InspectionConsentsTableCreateCompanionBuilder,
+      $$InspectionConsentsTableUpdateCompanionBuilder,
+      (
+        InspectionConsent,
+        BaseReferences<
+          _$AppDatabase,
+          $InspectionConsentsTable,
+          InspectionConsent
+        >,
+      ),
+      InspectionConsent,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -7437,4 +10790,13 @@ class $AppDatabaseManager {
       $$InspectionItemsTableTableManager(_db, _db.inspectionItems);
   $$InspectionMediaItemsTableTableManager get inspectionMediaItems =>
       $$InspectionMediaItemsTableTableManager(_db, _db.inspectionMediaItems);
+  $$InspectionSignoffsTableTableManager get inspectionSignoffs =>
+      $$InspectionSignoffsTableTableManager(_db, _db.inspectionSignoffs);
+  $$InspectionSignoffFilesTableTableManager get inspectionSignoffFiles =>
+      $$InspectionSignoffFilesTableTableManager(
+        _db,
+        _db.inspectionSignoffFiles,
+      );
+  $$InspectionConsentsTableTableManager get inspectionConsents =>
+      $$InspectionConsentsTableTableManager(_db, _db.inspectionConsents);
 }

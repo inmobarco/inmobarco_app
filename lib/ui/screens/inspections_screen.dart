@@ -9,11 +9,13 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/colombia_time.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/local/daos/inspection_dao.dart';
+import '../../data/services/inspection_consent_service.dart';
 import '../../data/services/inspection_sender.dart';
 import '../providers/auth_provider.dart';
 import '../providers/inspection_provider.dart';
 import '../providers/inspection_send_provider.dart';
 import '../widgets/inspection_property_picker.dart';
+import '../widgets/inspection_pdf.dart';
 import '../widgets/inspection_report_type_picker.dart';
 import '../widgets/inspection_send_status.dart';
 import 'inspection_editor_screen.dart';
@@ -41,6 +43,9 @@ class _InspectionsScreenState extends State<InspectionsScreen> {
     // Fotos que quedaron sin guardar si la app se cerró con la cámara
     // abierta: así los conteos y tamaños salen completos.
     context.read<InspectionProvider>().resumeAllPending();
+    // El texto de la autorización, para poder firmar sin conexión en el
+    // inmueble.
+    unawaited(context.read<InspectionConsentService>().refresh());
   }
 
   @override
@@ -254,10 +259,15 @@ class _ReportCard extends StatelessWidget {
         .select<InspectionSendProvider, (bool, InspectionSendProgress?)>(
           (p) => p.isSending(report.id) ? (true, p.progress) : (false, null),
         );
-    final stage = InspectionSendStage.of(report, sending: sending);
+    final stage = InspectionSendStage.of(
+      report,
+      sending: sending,
+      signedOff: summary.isSignedOff,
+    );
     final error =
         stage == InspectionSendStage.failed ||
-            stage == InspectionSendStage.retrying
+            stage == InspectionSendStage.retrying ||
+            stage == InspectionSendStage.unsigned
         ? report.syncError
         : null;
     final reference = (report.propertyReference?.trim().isEmpty ?? true)
@@ -319,7 +329,15 @@ class _ReportCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    InspectionStatusChip(stage: stage),
+                    Row(
+                      children: [
+                        InspectionStatusChip(stage: stage),
+                        if (stage == InspectionSendStage.delivered) ...[
+                          const SizedBox(width: 8),
+                          Flexible(child: InspectionPdfButton(report: report)),
+                        ],
+                      ],
+                    ),
                     if (sending) ...[
                       const SizedBox(height: 8),
                       Padding(

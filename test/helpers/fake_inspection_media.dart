@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:inmobarco_app/data/services/device_storage.dart';
 import 'package:inmobarco_app/data/services/inspection_media_service.dart';
@@ -100,6 +102,50 @@ class FakeInspectionMedia implements InspectionMediaService {
     );
   }
 
+  /// Firmas guardadas: los bytes PNG que llegaron.
+  final signatures = <Uint8List>[];
+
+  /// Fotos del firmante procesadas: su ruta de origen.
+  final signerPhotos = <String>[];
+
+  /// Si no es null, [saveSignature] espera a que se complete.
+  Completer<void>? signatureGate;
+
+  /// Lo que devuelve [listSignoffFiles].
+  List<String> signoffFilesOnDisk = const [];
+
+  @override
+  Future<ProcessedPhoto> saveSignature(String reportId, Uint8List png) async {
+    signatures.add(png);
+    await signatureGate?.future;
+    final id = 'signature${++_seq}';
+    return ProcessedPhoto(
+      id: id,
+      relativePath: InspectionMediaService.signoffPathFor(reportId, id),
+      width: 800,
+      height: 300,
+      sizeBytes: 45210,
+      sha256: 'c' * 64,
+    );
+  }
+
+  @override
+  Future<ProcessedPhoto> processSignerPhoto(
+    String reportId,
+    String sourcePath,
+  ) async {
+    signerPhotos.add(sourcePath);
+    final id = 'signer${++_seq}';
+    return ProcessedPhoto(
+      id: id,
+      relativePath: InspectionMediaService.signoffPathFor(reportId, id),
+      width: 768,
+      height: 1024,
+      sizeBytes: 150000,
+      sha256: 'd' * 64,
+    );
+  }
+
   @override
   Future<void> deleteFile(String relativePath) async =>
       deletedFiles.add(relativePath);
@@ -113,6 +159,10 @@ class FakeInspectionMedia implements InspectionMediaService {
 
   @override
   Future<List<String>> listReportFiles(String reportId) async => filesOnDisk;
+
+  @override
+  Future<List<String>> listSignoffFiles(String reportId) async =>
+      signoffFilesOnDisk;
 }
 
 /// Espacio libre fijo.

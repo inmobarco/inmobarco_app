@@ -105,6 +105,7 @@ void main() {
               'status': 'submitted',
               'submitted_at': '2026-12-10T15:41:02Z',
               'total_media': 42,
+              'pdf_status': 'pending',
             });
 
       final confirm = await service.confirmMedia('r1', ['f1', 'f3', 'f4']);
@@ -117,6 +118,80 @@ void main() {
       expect(api.requests.last.path, '/inspections/r1/submit');
       expect(submit.submittedAt, DateTime.utc(2026, 12, 10, 15, 41, 2));
       expect(submit.totalMedia, 42);
+      expect(submit.pdfStatus, 'pending');
+    });
+
+    test('the current consent text', () async {
+      api.respond = (_) => _json(200, {
+        'version': 1,
+        'title': 'Autorización',
+        'body': 'Uno.\n\nDos.',
+        'published_at': '2026-12-19T12:00:00-05:00',
+      });
+
+      final consent = await service.fetchCurrentConsent();
+      expect(api.requests.single.method, 'GET');
+      expect(api.requests.single.path, '/inspections/consent/current');
+      expect(consent.version, 1);
+      expect(consent.title, 'Autorización');
+      expect(consent.body, 'Uno.\n\nDos.');
+      expect(consent.publishedAt, DateTime.utc(2026, 12, 19, 17));
+    });
+
+    test('the PDF, ready or still generating', () async {
+      api.respond = (_) => _json(200, {
+        'report_id': 'r1',
+        'pdf_status': 'ready',
+        'url': 'https://r2.test/a.pdf?sig=1',
+        'download_url': 'https://r2.test/a.pdf?sig=2',
+        'expires_at': '2026-12-19T23:45:00+00:00',
+        'filename': 'INM-2045_inventario.pdf',
+        'size_bytes': 918949,
+        'generated_at': '2026-12-19T23:30:12+00:00',
+        'available_until': '2026-12-29T23:30:05+00:00',
+      });
+      var pdf = await service.fetchPdf('r1');
+      expect(api.requests.single.method, 'GET');
+      expect(api.requests.single.path, '/inspections/r1/pdf');
+      expect(pdf.status, InspectionPdfStatus.ready);
+      expect(pdf.url, 'https://r2.test/a.pdf?sig=1');
+      expect(pdf.downloadUrl, 'https://r2.test/a.pdf?sig=2');
+      expect(pdf.filename, 'INM-2045_inventario.pdf');
+      expect(pdf.sizeBytes, 918949);
+      expect(pdf.availableUntil, DateTime.utc(2026, 12, 29, 23, 30, 5));
+      // Sin las URLs firmadas.
+      expect(pdf.toString(), isNot(contains('sig=')));
+
+      api.respond = (_) => _json(200, {
+        'report_id': 'r1',
+        'pdf_status': 'generating',
+        'url': null,
+        'download_url': null,
+        'expires_at': null,
+        'filename': null,
+        'size_bytes': null,
+        'generated_at': null,
+        'available_until': '2026-12-29T23:30:05+00:00',
+      });
+      pdf = await service.fetchPdf('r1');
+      expect(pdf.status, InspectionPdfStatus.generating);
+      expect(pdf.status.isGenerating, isTrue);
+      expect(pdf.url, isNull);
+    });
+
+    test('a ready PDF without a URL is an unexpected answer', () async {
+      api.respond = (_) =>
+          _json(200, {'report_id': 'r1', 'pdf_status': 'ready', 'url': null});
+      await expectLater(
+        service.fetchPdf('r1'),
+        throwsA(
+          isA<InspectionApiException>().having(
+            (e) => e.error,
+            'error',
+            InspectionApiError.server,
+          ),
+        ),
+      );
     });
 
     test('batches must have 1 to 20 distinct ids', () {
@@ -173,6 +248,18 @@ void main() {
       expect(e.error, InspectionApiError.pendingMedia);
       expect(e.mediaIds, ['f1', 'f2']);
       expect(e.message, 'Faltan fotos por subir');
+
+      // Del PDF: también dice "entregado", pero es lo contrario.
+      e = await failWith(409, {'detail': 'El inventario no ha sido entregado'});
+      expect(e.error, InspectionApiError.notSubmitted);
+    });
+
+    test('403: only the office downloads the PDF', () async {
+      final e = await failWith(403, {
+        'detail': 'Solo la oficina puede descargar este PDF',
+      });
+      expect(e.error, InspectionApiError.officeOnly);
+      expect(e.isTransient, isFalse);
     });
 
     test('400: foreign photos, checklist errors, incomplete, other', () async {

@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
 import 'app_database.steps.dart';
+import 'daos/inspection_consent_dao.dart';
 import 'daos/inspection_dao.dart';
 import 'tables/inspection_tables.dart';
 
@@ -20,15 +21,18 @@ part 'app_database.g.dart';
     InspectionAreas,
     InspectionItems,
     InspectionMediaItems,
+    InspectionSignoffs,
+    InspectionSignoffFiles,
+    InspectionConsents,
   ],
-  daos: [InspectionDao],
+  daos: [InspectionDao, InspectionConsentDao],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
     : super(executor ?? driftDatabase(name: 'inmobarco_local'));
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -45,6 +49,7 @@ class AppDatabase extends _$AppDatabase {
           from1To2: _from1To2,
           from2To3: _from2To3,
           from3To4: _from3To4,
+          from4To5: _from4To5,
         ),
       );
     },
@@ -136,5 +141,14 @@ class AppDatabase extends _$AppDatabase {
     ]) {
       await m.addColumn(schema.inspectionReports, column);
     }
+  }
+
+  /// v5: firma del inventario y texto de la autorización. Los inventarios
+  /// existentes quedan sin firma: antes de enviarse hay que firmarlos o
+  /// decir por qué no tienen firma.
+  static Future<void> _from4To5(Migrator m, Schema5 schema) async {
+    await m.createTable(schema.inspectionSignoffs);
+    await m.createTable(schema.inspectionSignoffFiles);
+    await m.createTable(schema.inspectionConsents);
   }
 }

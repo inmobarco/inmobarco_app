@@ -6,12 +6,14 @@ import 'package:path/path.dart' as p;
 
 import '../../core/constants/inspection_checklist.dart';
 import '../../core/constants/inspection_constants.dart';
+import '../../core/constants/inspection_signoff.dart';
 import '../../data/local/app_database.dart';
 import '../../data/local/daos/inspection_dao.dart';
 import '../../data/services/device_storage.dart';
 import '../../data/services/inspection_media_service.dart';
 import '../../domain/models/inspection_photo_link.dart';
 import '../../domain/models/inspection_property.dart';
+import '../../domain/models/inspection_signer.dart';
 
 /// Resultado de entregar una foto recién tomada.
 enum CaptureOutcome {
@@ -48,6 +50,10 @@ class InspectionProvider extends ChangeNotifier {
   final DeviceStorage _storage;
 
   final _queue = <PendingShot>[];
+
+  /// Inventarios cuya firma se está guardando: sus archivos nuevos aún no
+  /// tienen fila, y [cleanSignoffOrphans] no debe tocarlos.
+  final _signing = <String>{};
   final _queuedIds = <String>{};
   PendingShot? _current;
   Future<void>? _worker;
@@ -102,6 +108,28 @@ class InspectionProvider extends ChangeNotifier {
 
   Future<void> deleteOrphanFile(String relativePath) =>
       _media.deleteFile(relativePath);
+
+  /// Borra los archivos de `signoff/` que ninguna firma guardada usa: los de
+  /// una firma que no llegó a guardarse (la app se cerró antes) o los de una
+  /// anterior que no se pudieron borrar. No se muestran: no son fotos.
+  /// Retorna cuántos borró.
+  Future<int> cleanSignoffOrphans(String reportId) async {
+    if (_signing.contains(reportId)) return 0;
+    final files = await _media.listSignoffFiles(reportId);
+    if (files.isEmpty) return 0;
+    final known = {
+      for (final file in await _dao.getSignoffFiles(reportId)) file.localPath,
+    };
+    // Pudo empezar a firmarse mientras se leía la carpeta.
+    if (_signing.contains(reportId)) return 0;
+    var deleted = 0;
+    for (final path in files) {
+      if (known.contains(path)) continue;
+      await _media.deleteFile(path);
+      deleted++;
+    }
+    return deleted;
+  }
 
   // ---------------------------------------------------------------------------
   // Espacio libre
@@ -194,10 +222,84 @@ class InspectionProvider extends ChangeNotifier {
 
   /// Lanza [InspectionException] si ya se sincronizó.
   Future<void> reopen(String reportId) async {
-    await _dao.reopenReport(reportId);
+    // La firma se pierde al reabrir: se borran sus archivos.
+    for (final path in await _dao.reopenReport(reportId)) {
+      await _media.deleteFile(path);
+    }
     // Fotos que quedaron pendientes mientras estaba finalizado.
     await resumePending(reportId);
   }
+
+  /// Guarda la firma de un inventario finalizado: [signaturePng] es el
+  /// dibujo con fondo blanco y [photoPath], si el firmante la autorizó, la
+  /// foto de la cámara (se borra al terminar). Reemplaza una firma anterior
+  /// y borra sus archivos.
+  Future<void> signReport(
+    String reportId, {
+    required InspectionSignerInput signer,
+    required Uint8List signaturePng,
+    String? photoPath,
+    required int consentVersion,
+  }) async {
+    final created = <String>[];
+    _signing.add(reportId);
+    try {
+      final signature = await _media.saveSignature(reportId, signaturePng);
+      created.add(signature.relativePath);
+      ProcessedPhoto? photo;
+      if (photoPath != null) {
+        photo = await _media.processSignerPhoto(reportId, photoPath);
+        created.add(photo.relativePath);
+      }
+      final old = await _dao.saveSignature(
+        reportId,
+        signer: signer,
+        signature: _signoffFile(signature, InspectionSignoffFileRole.signature),
+        photo: photo == null
+            ? null
+            : _signoffFile(photo, InspectionSignoffFileRole.photo),
+        consentVersion: consentVersion,
+        tzOffsetMinutes: DateTime.now().timeZoneOffset.inMinutes,
+      );
+      created.clear();
+      for (final path in old) {
+        await _media.deleteFile(path);
+      }
+    } finally {
+      // Si algo falló, los archivos nuevos sobran.
+      for (final path in created) {
+        await _media.deleteFile(path);
+      }
+      if (photoPath != null) await _media.discardTemp(photoPath);
+      _signing.remove(reportId);
+    }
+  }
+
+  /// El inventario va sin firma por [reason]. Borra los archivos de una
+  /// firma anterior.
+  Future<void> markUnsigned(
+    String reportId, {
+    required InspectionUnsignedReason reason,
+    String notes = '',
+  }) async {
+    final old = await _dao.saveUnsigned(reportId, reason: reason, notes: notes);
+    for (final path in old) {
+      await _media.deleteFile(path);
+    }
+  }
+
+  static NewSignoffFile _signoffFile(
+    ProcessedPhoto file,
+    InspectionSignoffFileRole role,
+  ) => NewSignoffFile(
+    id: file.id,
+    role: role,
+    localPath: file.relativePath,
+    width: file.width,
+    height: file.height,
+    sizeBytes: file.sizeBytes,
+    sha256: file.sha256,
+  );
 
   /// Saca de la cola sus fotos, borra las filas y luego la carpeta de
   /// archivos. Si el borrado de archivos falla, quedan huérfanos pero el
@@ -590,6 +692,10 @@ class InspectionProvider extends ChangeNotifier {
       'Las secciones obligatorias no se pueden eliminar.',
     InspectionError.shotTaken => 'Esa toma ya tiene foto.',
     InspectionError.notQueued => 'El inventario no está en cola de envío.',
+    InspectionError.notSignedOff =>
+      'Falta la firma del inventario o el motivo por el que no se firmó.',
+    InspectionError.sendPending =>
+      'El inventario está en cola de envío: ya no se puede cambiar la firma.',
   };
 
   /// Mensaje cuando el teléfono no tiene espacio para seguir.

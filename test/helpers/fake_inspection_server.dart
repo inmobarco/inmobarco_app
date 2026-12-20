@@ -5,8 +5,15 @@ import 'package:dio/dio.dart';
 
 /// Un inventario tal como lo guarda el servidor falso.
 class FakeServerReport {
-  /// Id de la foto → `size_bytes` del último `PUT`, en orden.
+  /// Id de la foto → `size_bytes` del último `PUT`, en orden. Al final, la
+  /// firma y la foto del firmante.
   final media = <String, int>{};
+
+  /// Fotos del inventario (sin la firma): lo que cuenta `total_media`.
+  int photoCount = 0;
+
+  /// El último cuerpo del `PUT`.
+  Map<String, dynamic> lastPut = const {};
   final confirmed = <String>{};
   int revision = 0;
   String status = 'receiving';
@@ -18,8 +25,9 @@ class FakeServerReport {
 }
 
 /// API de inventarios y R2 en memoria, con las reglas de
-/// `docs/inspections/api_sincronizacion.md`. Sirve a la vez al Dio de la API
-/// (`https://api.test`) y al de las subidas (`https://r2.test`).
+/// `docs/inspections/api_sincronizacion.md` y `docs/inspections/api_firma.md`.
+/// Sirve a la vez al Dio de la API (`https://api.test`) y al de las subidas
+/// (`https://r2.test`).
 class FakeInspectionServer implements HttpClientAdapter {
   final reports = <String, FakeServerReport>{};
 
@@ -47,6 +55,13 @@ class FakeInspectionServer implements HttpClientAdapter {
   /// `expires_at` de las URLs.
   DateTime expiresAt = DateTime.utc(2100);
 
+  /// Estados del PDF por inventario, en orden: cada consulta toma el
+  /// primero hasta que queda uno. Sin entrada: 409 "no ha sido entregado".
+  final pdf = <String, List<String>>{};
+
+  /// Contenido del PDF que sirve R2.
+  static const pdfBytes = '%PDF-1.4 inventario';
+
   /// Respuestas forzadas por ruta (`PUT /inspections/r1`, `POST …/submit`).
   final forced = <String, ResponseBody Function()>{};
 
@@ -72,6 +87,11 @@ class FakeInspectionServer implements HttpClientAdapter {
           reason: 'offline',
         );
       }
+      if (options.method == 'GET') {
+        log.add('PDF $id');
+        r2Headers.add(Map.of(options.headers));
+        return ResponseBody.fromString(pdfBytes, 200);
+      }
       log.add('R2 $id');
       r2Headers.add(Map.of(options.headers));
       if (r2Forbidden > 0) {
@@ -94,9 +114,18 @@ class FakeInspectionServer implements HttpClientAdapter {
     if (force != null) return force();
 
     final body = bytes.isEmpty ? null : jsonDecode(utf8.decode(bytes));
+    if (route == 'GET /inspections/consent/current') {
+      return json(200, {
+        'version': 1,
+        'title': 'Autorización de tratamiento de datos',
+        'body': 'Primer párrafo.\n\nSegundo párrafo.',
+        'published_at': '2026-12-19T12:00:00Z',
+      });
+    }
     final segments = uri.pathSegments; // inspections, {id}, …
     final reportId = segments[1];
     final report = reports[reportId];
+    if (route.endsWith('/pdf')) return _pdf(reportId);
 
     if (options.method == 'PUT') {
       return _put(reportId, report, body as Map<String, dynamic>);
@@ -124,11 +153,37 @@ class FakeInspectionServer implements HttpClientAdapter {
         'detail': 'El inventario ya fue entregado y no se puede modificar',
       });
     }
+    final signer = body['signer'] as Map<String, dynamic>?;
+    if (signer == null && body['unsigned_reason'] == null) {
+      return json(400, {'detail': 'Falta el motivo por el que no hay firma'});
+    }
+    if (signer != null &&
+        (body['unsigned_reason'] != null ||
+            body.containsKey('unsigned_notes'))) {
+      return json(422, {
+        'detail': [
+          {
+            'loc': ['body'],
+            'msg': 'signer con unsigned_reason o unsigned_notes',
+            'type': 'value_error',
+          },
+        ],
+      });
+    }
     final report = existing ?? FakeServerReport();
+    final photos = (body['media'] as List).cast<Map>();
     final sizes = {
-      for (final m in (body['media'] as List).cast<Map>())
-        m['id'] as String: m['size_bytes'] as int,
+      for (final m in photos) m['id'] as String: m['size_bytes'] as int,
+      if (signer != null)
+        for (final key in ['signature', 'photo'])
+          if (signer[key] case {
+            'id': final String id,
+            'size_bytes': final int size,
+          })
+            id: size,
     };
+    report.photoCount = photos.length;
+    report.lastPut = body;
     // Una foto conserva su estado si no cambia su tamaño.
     report.confirmed.removeWhere((id) => sizes[id] != report.media[id]);
     report.media
@@ -140,8 +195,10 @@ class FakeInspectionServer implements HttpClientAdapter {
       'report_id': reportId,
       'status': 'receiving',
       'revision': report.revision,
-      'total_media': report.media.length,
-      'confirmed_media': report.confirmed.length,
+      'total_media': report.photoCount,
+      'confirmed_media': report.confirmed
+          .where((id) => report.media.keys.take(report.photoCount).contains(id))
+          .length,
       'pending_media_ids': report.pending,
     });
   }
@@ -222,7 +279,32 @@ class FakeInspectionServer implements HttpClientAdapter {
       'report_id': reportId,
       'status': 'submitted',
       'submitted_at': '2026-12-10T15:41:02Z',
-      'total_media': report.media.length,
+      'total_media': report.photoCount,
+      'pdf_status': 'pending',
+    });
+  }
+
+  ResponseBody _pdf(String reportId) {
+    final states = pdf[reportId];
+    if (states == null || states.isEmpty) {
+      return json(409, {'detail': 'El inventario no ha sido entregado'});
+    }
+    final status = states.length > 1 ? states.removeAt(0) : states.first;
+    final ready = status == 'ready';
+    return json(200, {
+      'report_id': reportId,
+      'pdf_status': status,
+      'url': ready
+          ? 'https://r2.test/pdf/$reportId?X-Amz-Signature=secret'
+          : null,
+      'download_url': ready
+          ? 'https://r2.test/pdf/$reportId?X-Amz-Signature=secret&dl=1'
+          : null,
+      'expires_at': ready ? expiresAt.toIso8601String() : null,
+      'filename': ready ? 'INM-2045_inventario.pdf' : null,
+      'size_bytes': ready ? pdfBytes.length : null,
+      'generated_at': ready ? '2026-12-10T15:41:30Z' : null,
+      'available_until': '2026-12-20T15:41:02Z',
     });
   }
 

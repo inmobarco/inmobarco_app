@@ -3,14 +3,18 @@ import 'dart:typed_data';
 
 import '../../core/constants/inspection_checklist.dart';
 import '../../core/constants/inspection_constants.dart';
+import '../../core/constants/inspection_signoff.dart';
+import '../local/app_database.dart';
 import '../local/inspection_snapshot.dart';
 
 /// Cuerpo de `PUT /inspections/{report_id}` armado desde Drift, según la
-/// sección 3 de `docs/inspections/api_sincronizacion.md`.
+/// sección 3 de `docs/inspections/api_sincronizacion.md` y la 5 de
+/// `docs/inspections/api_firma.md`.
 ///
-/// Solo se arma para un inventario finalizado: ahí todo elemento tiene estado
-/// y toda foto su etiqueta guardada. Si no, lanza [StateError] (es un error
-/// de la app, no del asesor).
+/// Solo se arma para un inventario finalizado y firmado (o con el motivo
+/// por el que no tiene firma): ahí todo elemento tiene estado y toda foto su
+/// etiqueta guardada. Si no, lanza [StateError] (es un error de la app, no
+/// del asesor).
 class InspectionPayload {
   InspectionPayload._(this.reportId, this.json);
 
@@ -66,6 +70,7 @@ class InspectionPayload {
           },
       ],
       'media': [for (final photo in snapshot.photos) _media(photo)],
+      ..._signoff(snapshot),
     };
     return InspectionPayload._(report.id, json);
   }
@@ -78,10 +83,20 @@ class InspectionPayload {
     for (final media in json['media'] as List) (media as Map)['id'] as String,
   ];
 
+  /// Ids de la firma y la foto del firmante (vacío sin firma).
+  List<String> get signoffFileIds {
+    final signer = json['signer'] as Map<String, dynamic>?;
+    if (signer == null) return const [];
+    return [
+      for (final key in ['signature', 'photo'])
+        if (signer[key] case {'id': final String id}) id,
+    ];
+  }
+
   /// El cuerpo en UTF-8, tal como viaja.
   Uint8List encode() => utf8.encode(jsonEncode(json));
 
-  /// Cabe en [maxBodyBytes]. Con 100 fotos y 50 secciones sobra espacio;
+  /// Cabe en [maxBodyBytes]. Con 150 fotos y 50 secciones sobra espacio;
   /// solo textos muy largos lo acercan.
   bool get fitsLimit => encode().length <= maxBodyBytes;
 
@@ -112,6 +127,56 @@ class InspectionPayload {
       'shot_slot': media.shotSlot,
     };
   }
+
+  /// `signer` con su firma, o el motivo por el que no tiene. Con firmante no
+  /// va `unsigned_notes`: la API responde 422 si vienen los dos.
+  static Map<String, dynamic> _signoff(InspectionSnapshot snapshot) {
+    final signoff = snapshot.signoff;
+    if (signoff == null) {
+      throw StateError('Report ${snapshot.report.id} is not signed off');
+    }
+    if (signoff.fullName == null) {
+      return {
+        'signer': null,
+        'unsigned_reason': signoff.unsignedReason,
+        'unsigned_notes': signoff.unsignedNotes,
+      };
+    }
+    final signature = snapshot.signoffFile(InspectionSignoffFileRole.signature);
+    if (signature == null) {
+      throw StateError('Report ${snapshot.report.id} has no signature file');
+    }
+    final photo = snapshot.signoffFile(InspectionSignoffFileRole.photo);
+    return {
+      'signer': {
+        'full_name': signoff.fullName,
+        'document_type': signoff.documentType,
+        'document_number': signoff.documentNumber,
+        'phone': signoff.phone,
+        'capacity': signoff.capacity,
+        'company_name': signoff.companyName,
+        'company_nit': signoff.companyNit,
+        'signed_at': _date(signoff.signedAt!),
+        'tz_offset_minutes': signoff.tzOffsetMinutes,
+        'latitude': signoff.latitude,
+        'longitude': signoff.longitude,
+        'accuracy_m': signoff.accuracyM,
+        'consent_version': signoff.consentVersion,
+        'signature': _file(signature),
+        'photo': photo == null ? null : _file(photo),
+      },
+      'unsigned_reason': null,
+    };
+  }
+
+  static Map<String, dynamic> _file(InspectionSignoffFile file) => {
+    'id': file.id,
+    'mime': file.mime,
+    'width': file.width,
+    'height': file.height,
+    'size_bytes': file.sizeBytes,
+    'sha256': file.sha256,
+  };
 
   /// ISO 8601 en UTC, con la `Z`: la API rechaza fechas sin zona.
   static String _date(DateTime date) => date.toUtc().toIso8601String();

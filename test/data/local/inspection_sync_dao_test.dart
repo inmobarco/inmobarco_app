@@ -29,11 +29,12 @@ void main() {
     propertyLabel: 'Apto 302',
   );
 
-  /// Finalizado, con sus fotos.
+  /// Finalizado y firmado, con sus fotos.
   Future<String> completedReport({int advisorId = 7}) async {
     final id = await newReport(advisorId: advisorId);
     await fillChecklist(dao, id);
     await dao.completeReport(id);
+    await signOff(dao, id);
     return id;
   }
 

@@ -10,6 +10,10 @@ mixin _$InspectionDaoMixin on DatabaseAccessor<AppDatabase> {
   $InspectionItemsTable get inspectionItems => attachedDatabase.inspectionItems;
   $InspectionMediaItemsTable get inspectionMediaItems =>
       attachedDatabase.inspectionMediaItems;
+  $InspectionSignoffsTable get inspectionSignoffs =>
+      attachedDatabase.inspectionSignoffs;
+  $InspectionSignoffFilesTable get inspectionSignoffFiles =>
+      attachedDatabase.inspectionSignoffFiles;
   InspectionDaoManager get managers => InspectionDaoManager(this);
 }
 
@@ -35,5 +39,15 @@ class InspectionDaoManager {
       $$InspectionMediaItemsTableTableManager(
         _db.attachedDatabase,
         _db.inspectionMediaItems,
+      );
+  $$InspectionSignoffsTableTableManager get inspectionSignoffs =>
+      $$InspectionSignoffsTableTableManager(
+        _db.attachedDatabase,
+        _db.inspectionSignoffs,
+      );
+  $$InspectionSignoffFilesTableTableManager get inspectionSignoffFiles =>
+      $$InspectionSignoffFilesTableTableManager(
+        _db.attachedDatabase,
+        _db.inspectionSignoffFiles,
       );
 }

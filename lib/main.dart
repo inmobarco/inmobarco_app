@@ -14,6 +14,8 @@ import 'data/local/app_database.dart';
 import 'data/services/api_service.dart';
 import 'data/services/cache_service.dart';
 import 'data/services/inspection_api_service.dart';
+import 'data/services/inspection_pdf_service.dart';
+import 'data/services/inspection_consent_service.dart';
 import 'data/services/inspection_media_service.dart';
 import 'data/services/inspection_sender.dart';
 import 'data/services/inspection_uploader.dart';
@@ -188,6 +190,26 @@ class InmobarcoApp extends StatelessWidget {
             dao: appDatabase.inspectionDao,
             media: inspectionMedia,
           ),
+        ),
+        Provider(
+          // No es perezoso: trae la autorización al arrancar y al iniciar
+          // sesión, para poder firmar luego sin conexión.
+          lazy: false,
+          create: (context) {
+            final auth = context.read<AuthProvider>();
+            return InspectionConsentService(
+              appDatabase.inspectionConsentDao,
+              api: InspectionApiService.create,
+              hasSession: ApiService.hasSession,
+              sessionChanges: auth,
+              isLoggedIn: () => auth.user != null,
+            )..startListening();
+          },
+          dispose: (_, service) => service.stopListening(),
+        ),
+        Provider(
+          create: (context) =>
+              InspectionPdfService(api: InspectionApiService.create),
         ),
         ChangeNotifierProvider(
           // No es perezoso: revisa la cola de envío al arrancar.

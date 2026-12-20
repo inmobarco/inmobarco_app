@@ -93,6 +93,19 @@ void main() {
       expect(await service.listReportFiles('r1'), isEmpty);
     });
 
+    test('the signoff files are listed apart from the photos', () async {
+      await service.fileFor('inspections/r1/m1.jpg').create(recursive: true);
+      await service
+          .fileFor('inspections/r1/signoff/s1.jpg')
+          .create(recursive: true);
+
+      expect(await service.listReportFiles('r1'), ['inspections/r1/m1.jpg']);
+      expect(await service.listSignoffFiles('r1'), [
+        'inspections/r1/signoff/s1.jpg',
+      ]);
+      expect(await service.listSignoffFiles('r2'), isEmpty);
+    });
+
     Future<String> cameraTemp(String name) async {
       final temp = File('${docs.path}/cache/$name');
       await temp.create(recursive: true);

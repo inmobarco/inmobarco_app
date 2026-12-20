@@ -33,20 +33,30 @@ class InspectionMediaSpec {
   /// corto en 2048 y el largo por encima. Con el lado corto objetivo en ambos
   /// parámetros, el `min` siempre toma el lado corto y el largo queda en
   /// [maxLongSide], sin importar si el sensor guardó la foto rotada.
-  static int compressMinSide(int width, int height) {
+  ///
+  /// [longSideLimit] cambia el tope (la foto del firmante usa 1024).
+  static int compressMinSide(
+    int width,
+    int height, {
+    int longSideLimit = maxLongSide,
+  }) {
     final longSide = math.max(width, height);
     final shortSide = math.min(width, height);
-    if (longSide <= maxLongSide) return shortSide;
-    return math.max(1, (shortSide * maxLongSide / longSide).floor());
+    if (longSide <= longSideLimit) return shortSide;
+    return math.max(1, (shortSide * longSideLimit / longSide).floor());
   }
 
   /// `inSampleSize` del plugin: decodifica a 1/2, 1/4… cuando la foto es tan
   /// grande que se puede reducir y aún quedar por encima de [maxLongSide].
   /// Evita cargar en memoria el bitmap completo de cámaras de 50 MP.
-  static int compressSampleSize(int width, int height) {
+  static int compressSampleSize(
+    int width,
+    int height, {
+    int longSideLimit = maxLongSide,
+  }) {
     final longSide = math.max(width, height);
     var sample = 1;
-    while (longSide ~/ (sample * 2) >= maxLongSide) {
+    while (longSide ~/ (sample * 2) >= longSideLimit) {
       sample *= 2;
     }
     return sample;
@@ -57,8 +67,9 @@ class InspectionMediaSpec {
 class InspectionConstants {
   InspectionConstants._();
 
-  /// Fotos por inventario, sumando todas sus secciones.
-  static const int maxPhotosPerReport = 100;
+  /// Fotos por inventario, sumando todas sus secciones (sin la firma ni la
+  /// foto del firmante).
+  static const int maxPhotosPerReport = 150;
 
   /// Carpeta, dentro de los documentos de la app, donde viven las fotos:
   /// `inspections/{report_id}/{media_id}.jpg`.
@@ -68,9 +79,9 @@ class InspectionConstants {
   /// que aún no se comprimen. Sobreviven a un cierre forzado de la app.
   static const String incomingDir = 'incoming';
 
-  /// Espacio libre mínimo para empezar un inventario: 100 fotos ocupan unos
-  /// 30–70 MB, más el original de cada una mientras se comprime.
-  static const int minFreeBytesToStart = 150 * 1024 * 1024;
+  /// Espacio libre mínimo para empezar un inventario: 150 fotos ocupan unos
+  /// 45–105 MB, más el original de cada una mientras se comprime.
+  static const int minFreeBytesToStart = 200 * 1024 * 1024;
 
   /// Espacio libre mínimo para tomar una foto: el original de la cámara pesa
   /// hasta ~10 MB y convive un momento con su versión comprimida.

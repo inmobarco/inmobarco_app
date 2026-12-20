@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/constants/inspection_checklist.dart';
 import '../../core/constants/inspection_constants.dart';
+import '../../core/constants/inspection_signoff.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/colombia_time.dart';
 import '../../core/utils/formatters.dart';
@@ -15,11 +16,13 @@ import '../../data/services/inspection_sender.dart';
 import '../providers/inspection_provider.dart';
 import '../providers/inspection_send_provider.dart';
 import '../widgets/inspection_area_icon.dart';
+import '../widgets/inspection_pdf.dart';
 import '../widgets/inspection_photo_tiles.dart';
 import '../widgets/inspection_property_picker.dart';
 import '../widgets/inspection_report_type_picker.dart';
 import '../widgets/inspection_send_status.dart';
 import 'inspection_area_screen.dart';
+import 'inspection_signoff_screen.dart';
 import 'inspections_screen.dart';
 
 /// Editor de un inventario: encabezado (inmueble, tipo de diligencia,
@@ -84,6 +87,12 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
       // abierta.
       await _provider.resumePending(widget.reportId);
       await _loadOrphans();
+      // Firmas que no llegaron a guardarse o que no se pudieron borrar.
+      try {
+        await _provider.cleanSignoffOrphans(widget.reportId);
+      } catch (e) {
+        debugPrint('⚠️ No se pudieron limpiar los archivos de la firma: $e');
+      }
     });
   }
 
@@ -315,8 +324,10 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
       builder: (context) => AlertDialog(
         title: const Text('Finalizar inventario'),
         content: const Text(
-          'El inventario quedará de solo lectura y listo para enviar. '
-          'Podrás reabrirlo mientras no se haya entregado.',
+          'El inventario quedará de solo lectura. Después lo firma el '
+          'arrendatario (o indicas por qué no firma) y lo envías.\n\n'
+          'Podrás reabrirlo mientras no se haya entregado, pero la firma se '
+          'pierde.',
         ),
         actions: [
           TextButton(
@@ -335,6 +346,8 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
       setState(() => _busy = true);
       await _provider.complete(widget.reportId);
       _showMessage('Inventario finalizado');
+      // Sigue la firma: el arrendatario suele estar presente.
+      if (mounted) await _openSignoff();
     } on InspectionException catch (e) {
       // Algo cambió entre la revisión y el guardado.
       if (e.validation != null) {
@@ -424,7 +437,41 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
     if (go == true && first != null && mounted) await _openArea(first.id);
   }
 
+  /// Firma del inventario, o el motivo por el que no se firma.
+  Future<void> _openSignoff() async {
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => InspectionSignoffScreen(reportId: widget.reportId),
+      ),
+    );
+    if (saved == true) _showMessage('Listo: ya puedes enviar el inventario');
+  }
+
   Future<void> _reopen() async {
+    if (_snapshot?.isSignedOff ?? false) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Reabrir inventario'),
+          content: const Text(
+            'La firma (o el motivo por el que no se firmó) se pierde: al '
+            'finalizar de nuevo habrá que firmar otra vez.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Reabrir'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
     if (await _run(() => _provider.reopen(widget.reportId))) {
       _showMessage('Inventario reabierto: ya puedes editarlo');
     }
@@ -551,7 +598,11 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
         );
     final stage = snapshot == null
         ? InspectionSendStage.draft
-        : InspectionSendStage.of(snapshot.report, sending: sending);
+        : InspectionSendStage.of(
+            snapshot.report,
+            sending: sending,
+            signedOff: snapshot.isSignedOff,
+          );
     return Scaffold(
       appBar: AppBar(
         title: const Text('Inventario'),
@@ -584,7 +635,7 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
         if (!_isDraft) ...[
-          _buildSendCard(report, stage, progress),
+          _buildSendCard(snapshot, stage, progress),
           const SizedBox(height: 16),
         ],
         _buildPropertyCard(report, readOnly),
@@ -651,12 +702,14 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
     );
   }
 
-  /// Estado del envío de un inventario finalizado.
+  /// Estado del envío de un inventario finalizado, con quién lo firmó.
   Widget _buildSendCard(
-    InspectionReport report,
+    InspectionSnapshot snapshot,
     InspectionSendStage stage,
     InspectionSendProgress? progress,
   ) {
+    final report = snapshot.report;
+    final signoff = snapshot.signoff;
     String? date(DateTime? value) =>
         value == null ? null : _dateFormat.format(colombiaWallTime(value));
     final completedAt = date(report.completedAt);
@@ -687,6 +740,11 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
       InspectionSendStage.failed => (
         'No se pudo enviar',
         '$error\nReábrelo para corregirlo o vuelve a tocar "Enviar".',
+      ),
+      InspectionSendStage.unsigned => (
+        'Falta la firma',
+        '${error == null ? '' : '$error\n'}Antes de enviarlo, el '
+            'arrendatario firma o indicas por qué no firma.',
       ),
       _ => (
         completedAt == null ? 'Finalizado' : 'Finalizado el $completedAt',
@@ -724,6 +782,31 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
                     color: AppColors.textColor,
                   ),
                 ),
+                if (signoff != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    _signoffLine(signoff),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textColor,
+                    ),
+                  ),
+                ],
+                if (stage == InspectionSendStage.ready ||
+                    stage == InspectionSendStage.failed)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      onPressed: _busy ? null : _openSignoff,
+                      icon: const Icon(Icons.draw_outlined, size: 18),
+                      label: const Text('Cambiar firma'),
+                    ),
+                  ),
                 if (stage == InspectionSendStage.sending) ...[
                   const SizedBox(height: 8),
                   InspectionSendProgressBar(progress: progress),
@@ -734,6 +817,17 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
         ],
       ),
     );
+  }
+
+  /// "Firmado por Ana María Pérez · CC 1037000111" o "Sin firma: No estuvo
+  /// presente".
+  static String _signoffLine(InspectionSignoff signoff) {
+    final reason = InspectionUnsignedReason.fromValue(signoff.unsignedReason);
+    if (signoff.fullName == null) {
+      return 'Sin firma: ${reason?.label ?? signoff.unsignedReason}';
+    }
+    return 'Firmado por ${signoff.fullName} · '
+        '${signoff.documentType} ${signoff.documentNumber}';
   }
 
   Widget _buildHeaderCard({
@@ -1094,7 +1188,27 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
         reopen(),
         send('Reintentar ahora', Icons.refresh, confirm: false),
       ),
-      InspectionSendStage.delivered ||
+      InspectionSendStage.unsigned => pair(
+        reopen(),
+        FilledButton.icon(
+          onPressed: _busy ? null : _openSignoff,
+          icon: const Icon(Icons.draw_outlined),
+          label: const Text('Firmar'),
+        ),
+      ),
+      InspectionSendStage.delivered => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InspectionPdfButton(report: _snapshot!.report, filled: true),
+          const SizedBox(height: 8),
+          const Text(
+            'Ya no se puede reabrir ni enviar.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.textColor2),
+          ),
+        ],
+      ),
       InspectionSendStage.withdrawn => const Text(
         'Ya no se puede reabrir ni enviar.',
         textAlign: TextAlign.center,

@@ -11,6 +11,7 @@ import 'package:inmobarco_app/data/services/inspection_sender.dart';
 import 'package:inmobarco_app/ui/screens/inspection_area_screen.dart';
 import 'package:inmobarco_app/ui/screens/inspection_editor_screen.dart';
 import 'package:inmobarco_app/ui/screens/inspection_photo_screen.dart';
+import 'package:inmobarco_app/ui/screens/inspection_signoff_screen.dart';
 
 import '../../helpers/inspection_fill.dart';
 import '../../helpers/inspection_widget_harness.dart';
@@ -218,11 +219,19 @@ void main() {
       find.widgetWithText(FilledButton, 'Finalizar').last,
     );
 
-    expect(find.text('Reabrir'), findsOneWidget);
-    expect(find.text('Enviar'), findsOneWidget);
-    expect(find.textContaining('Solo lectura.'), findsOneWidget);
+    // Sigue la firma.
+    expect(find.byType(InspectionSignoffScreen), findsOneWidget);
     final report = (await h.snapshot(tester)).report;
     expect(report.status, InspectionStatus.completed);
+
+    // Sin firmar todavía: el editor la pide antes de enviar.
+    await tester.pageBack();
+    await h.settle(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('Falta la firma'), findsOneWidget);
+    expect(find.text('Reabrir'), findsOneWidget);
+    expect(find.text('Firmar'), findsOneWidget);
+    expect(find.text('Enviar'), findsNothing);
 
     await h.unmount(tester);
   });
@@ -294,6 +303,7 @@ void main() {
         () => fillChecklist(h.dao, h.reportId),
       );
       await h.real(tester, () => h.provider.complete(h.reportId));
+      await h.real(tester, () => signOff(h.dao, h.reportId));
       return photos;
     }
 
