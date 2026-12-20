@@ -14,6 +14,7 @@ import 'data/local/app_database.dart';
 import 'data/services/api_service.dart';
 import 'data/services/cache_service.dart';
 import 'data/services/inspection_api_service.dart';
+import 'data/services/inspection_pdf_service.dart';
 import 'data/services/inspection_consent_service.dart';
 import 'data/services/inspection_media_service.dart';
 import 'data/services/inspection_sender.dart';
@@ -205,6 +206,10 @@ class InmobarcoApp extends StatelessWidget {
             )..startListening();
           },
           dispose: (_, service) => service.stopListening(),
+        ),
+        Provider(
+          create: (context) =>
+              InspectionPdfService(api: InspectionApiService.create),
         ),
         ChangeNotifierProvider(
           // No es perezoso: revisa la cola de envío al arrancar.

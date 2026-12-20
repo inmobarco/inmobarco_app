@@ -15,6 +15,7 @@ import '../providers/auth_provider.dart';
 import '../providers/inspection_provider.dart';
 import '../providers/inspection_send_provider.dart';
 import '../widgets/inspection_property_picker.dart';
+import '../widgets/inspection_pdf.dart';
 import '../widgets/inspection_report_type_picker.dart';
 import '../widgets/inspection_send_status.dart';
 import 'inspection_editor_screen.dart';
@@ -328,7 +329,15 @@ class _ReportCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    InspectionStatusChip(stage: stage),
+                    Row(
+                      children: [
+                        InspectionStatusChip(stage: stage),
+                        if (stage == InspectionSendStage.delivered) ...[
+                          const SizedBox(width: 8),
+                          Flexible(child: InspectionPdfButton(report: report)),
+                        ],
+                      ],
+                    ),
                     if (sending) ...[
                       const SizedBox(height: 8),
                       Padding(

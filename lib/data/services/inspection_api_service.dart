@@ -5,15 +5,16 @@ import 'inspection_payload.dart';
 
 /// Los endpoints de inventarios de la API (secciones 3, 4, 6 y 7 de
 /// `docs/inspections/api_sincronizacion.md`, y el texto de la autorización
-/// de `docs/inspections/api_firma.md`). La subida a R2 no pasa por aquí: va
-/// directo a la URL firmada.
+/// de `docs/inspections/api_firma.md`, y el PDF de
+/// `docs/inspections/api_pdf.md`). La subida y la descarga de R2 no pasan
+/// por aquí: van directo a la URL firmada.
 ///
 /// Cada error sale como [InspectionApiException] con su [InspectionApiError]
 /// ya decidido, para que quien sincroniza solo elija qué hacer. El 401 lo
 /// resuelve [ApiService] (refresh o fin de sesión) antes de llegar aquí.
 ///
-/// Nunca se registran las respuestas de `upload-urls`: sus URLs firmadas dan
-/// acceso a las fotos mientras están vigentes.
+/// Nunca se registran las respuestas de `upload-urls` ni del PDF: sus URLs
+/// firmadas dan acceso a los archivos mientras están vigentes.
 class InspectionApiService {
   InspectionApiService(this._dio);
 
@@ -78,6 +79,13 @@ class InspectionApiService {
     InspectionConsentText.fromJson,
   );
 
+  /// `GET /inspections/{id}/pdf`: el estado del PDF y, si está listo, sus
+  /// URLs (vencen a los 15 minutos: no se guardan).
+  Future<InspectionPdfInfo> fetchPdf(String reportId) => _call(
+    () => _dio.get<Object?>('/inspections/$reportId/pdf'),
+    InspectionPdfInfo.fromJson,
+  );
+
   static void _checkBatch(List<String> ids) {
     if (ids.isEmpty ||
         ids.length > maxBatch ||
@@ -130,6 +138,12 @@ enum InspectionApiError {
 
   /// 404: el inventario es de otro usuario.
   notFound,
+
+  /// 403 del PDF: pasaron los 10 días; solo la oficina lo descarga.
+  officeOnly,
+
+  /// 409 del PDF: el servidor no lo tiene como entregado.
+  notSubmitted,
 
   /// 409: ya estaba entregado (probablemente se perdió la respuesta del
   /// `submit`). Llamar `submit` y marcarlo entregado.
@@ -226,6 +240,10 @@ class InspectionApiException implements Exception {
         if (text.contains('dado de baja')) {
           return make(InspectionApiError.withdrawn);
         }
+        // "no ha sido entregado" (PDF) también dice "entregado".
+        if (text.contains('no ha sido entregado')) {
+          return make(InspectionApiError.notSubmitted);
+        }
         if (text.contains('entregado')) {
           return make(InspectionApiError.alreadySubmitted);
         }
@@ -250,6 +268,8 @@ class InspectionApiException implements Exception {
           );
         }
         return make(InspectionApiError.invalidData);
+      case 403:
+        return make(InspectionApiError.officeOnly);
       case 413:
       case 422:
         return make(InspectionApiError.invalidData);
@@ -458,4 +478,82 @@ class InspectionConsentText {
   /// Párrafos separados por `\n\n`.
   final String body;
   final DateTime? publishedAt;
+}
+
+/// Estado del PDF del inventario (`pdf_status`).
+enum InspectionPdfStatus {
+  pending('pending'),
+  generating('generating'),
+  ready('ready'),
+  failed('failed');
+
+  const InspectionPdfStatus(this.value);
+  final String value;
+
+  /// Un valor desconocido se trata como en cola: se vuelve a preguntar.
+  static InspectionPdfStatus fromValue(String? value) => values.firstWhere(
+    (s) => s.value == value,
+    orElse: () => InspectionPdfStatus.pending,
+  );
+
+  bool get isGenerating => this == pending || this == generating;
+}
+
+/// Respuesta de `GET /inspections/{id}/pdf`. Las URLs y los datos del
+/// archivo solo vienen con [InspectionPdfStatus.ready].
+class InspectionPdfInfo {
+  const InspectionPdfInfo({
+    required this.reportId,
+    required this.status,
+    this.url,
+    this.downloadUrl,
+    this.expiresAt,
+    this.filename,
+    this.sizeBytes,
+    this.generatedAt,
+    this.availableUntil,
+  });
+
+  factory InspectionPdfInfo.fromJson(Map<String, dynamic> json) {
+    DateTime? date(String key) => switch (json[key]) {
+      final String value => DateTime.parse(value).toUtc(),
+      _ => null,
+    };
+    final status = InspectionPdfStatus.fromValue(json['pdf_status'] as String?);
+    final url = json['url'] as String?;
+    if (status == InspectionPdfStatus.ready && url == null) {
+      throw const FormatException('PDF listo sin URL');
+    }
+    return InspectionPdfInfo(
+      reportId: json['report_id'] as String,
+      status: status,
+      url: url,
+      downloadUrl: json['download_url'] as String?,
+      expiresAt: date('expires_at'),
+      filename: json['filename'] as String?,
+      sizeBytes: json['size_bytes'] as int?,
+      generatedAt: date('generated_at'),
+      availableUntil: date('available_until'),
+    );
+  }
+
+  final String reportId;
+  final InspectionPdfStatus status;
+
+  /// Abre el PDF. Firmada: nunca se registra.
+  final String? url;
+
+  /// Lo descarga con el nombre de [filename]. Firmada: nunca se registra.
+  final String? downloadUrl;
+  final DateTime? expiresAt;
+  final String? filename;
+  final int? sizeBytes;
+  final DateTime? generatedAt;
+
+  /// Hasta cuándo el asesor puede descargarlo.
+  final DateTime? availableUntil;
+
+  /// Sin las URLs: llevan la firma.
+  @override
+  String toString() => 'InspectionPdfInfo($reportId, ${status.value})';
 }

@@ -16,6 +16,7 @@ import '../../data/services/inspection_sender.dart';
 import '../providers/inspection_provider.dart';
 import '../providers/inspection_send_provider.dart';
 import '../widgets/inspection_area_icon.dart';
+import '../widgets/inspection_pdf.dart';
 import '../widgets/inspection_photo_tiles.dart';
 import '../widgets/inspection_property_picker.dart';
 import '../widgets/inspection_report_type_picker.dart';
@@ -1195,7 +1196,19 @@ class _InspectionEditorScreenState extends State<InspectionEditorScreen>
           label: const Text('Firmar'),
         ),
       ),
-      InspectionSendStage.delivered ||
+      InspectionSendStage.delivered => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InspectionPdfButton(report: _snapshot!.report, filled: true),
+          const SizedBox(height: 8),
+          const Text(
+            'Ya no se puede reabrir ni enviar.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.textColor2),
+          ),
+        ],
+      ),
       InspectionSendStage.withdrawn => const Text(
         'Ya no se puede reabrir ni enviar.',
         textAlign: TextAlign.center,

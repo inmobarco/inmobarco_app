@@ -366,6 +366,9 @@ class InspectionSender {
     InspectionApiError.alreadySubmitted => 'El inventario ya estaba entregado.',
     InspectionApiError.withdrawn => 'La oficina dio de baja el inventario.',
     InspectionApiError.unauthorized => 'La sesión terminó.',
+    InspectionApiError.officeOnly => 'Solo la oficina puede hacer esto.',
+    InspectionApiError.notSubmitted =>
+      'El servidor no tiene el inventario como entregado.',
   };
 
   static String _incompleteMessage(Map<String, dynamic> details) {

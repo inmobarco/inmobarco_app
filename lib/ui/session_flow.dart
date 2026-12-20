@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/services/global_data_service.dart';
 import '../core/theme/app_colors.dart';
+import '../data/services/inspection_pdf_service.dart';
 import '../data/services/sync_service.dart';
 import 'providers/appointment_provider.dart';
 import 'providers/auth_provider.dart';
@@ -79,6 +80,7 @@ Future<void> endSession(BuildContext context, {bool expired = false}) async {
   final appointments = context.read<AppointmentProvider>();
   final globalData = context.read<GlobalDataService>();
   final inspections = context.read<InspectionProvider>();
+  final pdfs = context.read<InspectionPdfService>();
   final advisorId = auth.user?.id;
 
   clients.clear();
@@ -94,5 +96,7 @@ Future<void> endSession(BuildContext context, {bool expired = false}) async {
       debugPrint('⚠️ No se pudieron borrar los inventarios: $e');
     }
   }
+  // Los PDF descargados llevan datos del arrendatario.
+  await pdfs.clearDownloads();
   await auth.logout();
 }

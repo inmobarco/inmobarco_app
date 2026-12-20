@@ -55,6 +55,13 @@ class FakeInspectionServer implements HttpClientAdapter {
   /// `expires_at` de las URLs.
   DateTime expiresAt = DateTime.utc(2100);
 
+  /// Estados del PDF por inventario, en orden: cada consulta toma el
+  /// primero hasta que queda uno. Sin entrada: 409 "no ha sido entregado".
+  final pdf = <String, List<String>>{};
+
+  /// Contenido del PDF que sirve R2.
+  static const pdfBytes = '%PDF-1.4 inventario';
+
   /// Respuestas forzadas por ruta (`PUT /inspections/r1`, `POST …/submit`).
   final forced = <String, ResponseBody Function()>{};
 
@@ -79,6 +86,11 @@ class FakeInspectionServer implements HttpClientAdapter {
           requestOptions: options,
           reason: 'offline',
         );
+      }
+      if (options.method == 'GET') {
+        log.add('PDF $id');
+        r2Headers.add(Map.of(options.headers));
+        return ResponseBody.fromString(pdfBytes, 200);
       }
       log.add('R2 $id');
       r2Headers.add(Map.of(options.headers));
@@ -113,6 +125,7 @@ class FakeInspectionServer implements HttpClientAdapter {
     final segments = uri.pathSegments; // inspections, {id}, …
     final reportId = segments[1];
     final report = reports[reportId];
+    if (route.endsWith('/pdf')) return _pdf(reportId);
 
     if (options.method == 'PUT') {
       return _put(reportId, report, body as Map<String, dynamic>);
@@ -268,6 +281,30 @@ class FakeInspectionServer implements HttpClientAdapter {
       'submitted_at': '2026-12-10T15:41:02Z',
       'total_media': report.photoCount,
       'pdf_status': 'pending',
+    });
+  }
+
+  ResponseBody _pdf(String reportId) {
+    final states = pdf[reportId];
+    if (states == null || states.isEmpty) {
+      return json(409, {'detail': 'El inventario no ha sido entregado'});
+    }
+    final status = states.length > 1 ? states.removeAt(0) : states.first;
+    final ready = status == 'ready';
+    return json(200, {
+      'report_id': reportId,
+      'pdf_status': status,
+      'url': ready
+          ? 'https://r2.test/pdf/$reportId?X-Amz-Signature=secret'
+          : null,
+      'download_url': ready
+          ? 'https://r2.test/pdf/$reportId?X-Amz-Signature=secret&dl=1'
+          : null,
+      'expires_at': ready ? expiresAt.toIso8601String() : null,
+      'filename': ready ? 'INM-2045_inventario.pdf' : null,
+      'size_bytes': ready ? pdfBytes.length : null,
+      'generated_at': ready ? '2026-12-10T15:41:30Z' : null,
+      'available_until': '2026-12-20T15:41:02Z',
     });
   }
 
